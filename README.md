@@ -36,7 +36,7 @@ Needs Python 3.12+ and Node 22+.
 cd backend
 python3.12 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
-.venv/bin/python -m app.ingest cta      # downloads ~100 MB, builds a ~360 MB database, about a minute
+.venv/bin/python -m app.ingest cta      # downloads ~100 MB, builds a ~310 MB database, about a minute
 .venv/bin/uvicorn app.main:app --port 8000 --no-access-log
 
 # 2. Frontend, in a second terminal
@@ -48,21 +48,32 @@ npm run dev                             # http://localhost:5173
 No connection? `python -m app.ingest synthetic` loads a small made-up network. The app labels its
 results as made up. If no schedule is loaded, the app says so and never substitutes demo data.
 
-Run `python -m app.ingest cta` again to refresh the schedule. If the new feed is invalid, the old
+Run `python -m app.ingest refresh` to fetch a newer schedule if there is one. If the new feed is invalid, the old
 one stays active. API documentation is at http://localhost:8000/docs.
+
+## Run it in Docker
+
+```bash
+docker compose up --build               # http://localhost:8080
+```
+
+This downloads the CTA schedule and then keeps it up to date. See [docs/deployment.md](docs/deployment.md).
 
 ## Check it
 
 ```bash
 cd backend  && .venv/bin/pytest && .venv/bin/mypy && .venv/bin/ruff check .
 cd frontend && npm test && npm run lint && npm run build
+
+cd backend  && .venv/bin/python benchmarks.py    # speed, on the real CTA schedule
 ```
 
 ## How it is built
 
 React → FastAPI → planner (calendar, clashes, pay, choosing shifts) or ride-home analysis → routing → SQLite ← GTFS importer.
 See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
-[docs/algorithms.md](docs/algorithms.md) for how the answers are worked out.
+[docs/algorithms.md](docs/algorithms.md) for how the answers are worked out. What is stored where, and what
+was checked for accessibility, is in [docs/privacy-and-accessibility.md](docs/privacy-and-accessibility.md).
 
 ## Limits
 

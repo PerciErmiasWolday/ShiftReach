@@ -1,10 +1,13 @@
 """HTTP layer. Validates input, calls the engine, shapes the reply. No transit logic here."""
 
+import logging
+import os
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing, suppress
 from datetime import date, datetime, time, timedelta
-from threading import Thread
+from pathlib import Path
+from threading import Event, Thread
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -14,7 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import synthetic
-from app.db import open_schedule
+from app.db import active_db_path, open_schedule
 from app.errors import AppError
 from app.gtfs_time import local_instant
 from app.importer.api import router as import_router
@@ -25,9 +28,14 @@ from app.ride_home import MAX_DELAY, Analysis, Limits, analyze, legs_of
 from app.routing import Place, Ride, get_place, search_places
 from app.schemas import LegOut, RouteOut
 from app.timetable import warm_up
+from app.web import Guard, SinglePageApp
 
 # Named so that a field called "date" does not hide the type.
 Date = date
+
+
+logger = logging.getLogger("uvicorn.error")
+CHECK_FOR_NEW_SCHEDULE = 60  # seconds
 
 
 def load_timetables() -> None:
@@ -36,14 +44,33 @@ def load_timetables() -> None:
         warm_up(conn)
 
 
+def keep_timetables_loaded(stop: Event) -> None:
+    """Load the schedule now, and again whenever an import replaces the file."""
+    loaded = None
+    while True:
+        path = active_db_path()
+        version = path.stat().st_mtime_ns if path.exists() else None
+        if version != loaded:
+            loaded = version
+            try:
+                load_timetables()
+            except (sqlite3.Error, OSError):
+                logger.exception("The schedule could not be loaded ahead of time.")
+        if stop.wait(CHECK_FOR_NEW_SCHEDULE):
+            return
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load timetables in the background, so the server answers at once and is soon fast."""
-    Thread(target=load_timetables, daemon=True).start()
+    stop = Event()
+    Thread(target=keep_timetables_loaded, args=(stop,), daemon=True).start()
     yield
+    stop.set()
 
 
-app = FastAPI(title="ShiftRun API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="ShiftRun API", version="0.3.0", lifespan=lifespan)
+app.add_middleware(Guard)
 app.include_router(planner_router)
 app.include_router(choices_router)
 app.include_router(import_router)
@@ -73,6 +100,15 @@ def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
     ]
     return JSONResponse(
         {"code": "INVALID_REQUEST", "message": "Some answers need fixing.", "fields": fields}, 422
+    )
+
+
+@app.exception_handler(Exception)
+def unexpected(_: Request, __: Exception) -> JSONResponse:
+    # The server log gets the traceback. The reader gets a sentence and no internals.
+    return JSONResponse(
+        {"code": "INTERNAL", "message": "Something went wrong on our side. Nothing was changed."},
+        500,
     )
 
 
@@ -354,3 +390,8 @@ def shape(a: Analysis, feed: FeedOut) -> RideHomeOut:
         notes=a.notes,
         feed=feed,
     )
+
+
+# Last, so that it never hides an API route. In development Vite serves the pages instead.
+if web_dir := os.environ.get("SHIFTREACH_WEB_DIR"):
+    app.mount("/", SinglePageApp(directory=Path(web_dir)))

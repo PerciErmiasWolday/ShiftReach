@@ -5,15 +5,9 @@ import { analyzeSchedule } from '../api'
 import { Field, HoursInput, MinutesInput, MoneyInput } from '../components/Field'
 import { chicagoToday, clock, day } from '../format'
 import { disconnectGoogle } from '../google'
+import { downloadBackup } from '../planner/backup'
 import { disconnect } from '../planner/edit'
-import {
-  deleteEverything,
-  exportText,
-  parseSaved,
-  replaceAll,
-  update,
-  usePlanner,
-} from '../planner/store'
+import { deleteEverything, parseSaved, replaceAll, update, usePlanner } from '../planner/store'
 import type { Calendar } from '../planner/types'
 
 export function SettingsPage() {
@@ -42,15 +36,6 @@ export function SettingsPage() {
   const stopFollowing = (calendar: Calendar, keepShifts: boolean) => {
     if (calendar.id.startsWith('google:')) disconnectGoogle()
     update((p) => disconnect(p, calendar.id, keepShifts), `${calendar.name} disconnected.`)
-  }
-
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `shiftrun-${chicagoToday()}.json`
-    link.click()
-    URL.revokeObjectURL(url)
   }
 
   return (
@@ -162,12 +147,12 @@ export function SettingsPage() {
 
       <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Your data</h2>
       <p className="mt-4 leading-relaxed">
-        Your schedule is saved in this browser, on this device. It is sent to ShiftRun’s server only
+        Your schedule is saved in this browser, on this device, where anyone who uses it can see it. It is sent to ShiftRun’s server only
         to work out pay and clashes, and is not kept there. Clearing your browser’s data deletes it,
         so download a copy now and then.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" className="btn" onClick={download}>
+        <button type="button" className="btn" onClick={downloadBackup}>
           Download a copy
         </button>
         <button

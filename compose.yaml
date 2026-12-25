@@ -1,0 +1,34 @@
+# docker compose up --build, then http://localhost:8080
+name: shiftrun
+services:
+  web:
+    image: shiftrun
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    ports: ["127.0.0.1:8080:8000"] # this computer only; put HTTPS in front to go further
+    volumes: [schedule:/data:ro]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    init: true
+    depends_on: [refresh]
+
+  # Downloads the CTA schedule the first time, then looks for a newer one every day.
+  refresh:
+    image: shiftrun
+    pull_policy: never
+    command: ["python", "-m", "app.ingest", "refresh", "--every", "24"]
+    healthcheck: { disable: true }
+    volumes: [schedule:/data]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+
+volumes:
+  schedule:

@@ -55,6 +55,7 @@ flowchart LR
 | `importer/events.py` | Read `.ics` text or Google events into one shape, series unrolled | the plan |
 | `importer/compare.py` | What would importing change, and who changed what? | file formats, HTTP |
 | `planner/api.py` | The analyze endpoint: shape one calculation as JSON | storage |
+| `web.py` | Built pages, size limit, security headers | the API's meaning |
 | `main.py` | Validate input, shape output | transit rules |
 | `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
 | `frontend/src` | Ask and display | routing, pay or clash rules |
@@ -134,6 +135,23 @@ page, an evening of rides home with changes about 2.3 s, memory about 290 MB.
 
 Measured with 21 offers in one week on the real CTA schedule: at most 1.5 s the first time, 0.02 s after.
 
+## Decisions in milestone 7
+
+- **One container for pages and API.** One address means no cross-origin rules. `web.py` serves the
+  built pages; in development Vite still does.
+- **Refreshing is a separate process.** Importing needs memory and time that should not come from the
+  one answering questions. The two meet only at a file that is renamed into place.
+- **An unattended import is stricter than one run by hand.** It also refuses a feed that does not cover
+  today or has lost half its trips.
+- **No database migrations**, because nothing on the server needs to survive one. See
+  [deployment.md](deployment.md).
+- **A strict content policy.** The page may load only its own files and, for Google Calendar, Google.
+- **A page that crashes is replaced by a message**, with the menu and a backup button still in reach.
+
+Measured by `benchmarks.py` on a laptop with the CTA schedule: loading 3.0 s, a typical trip 0.14 s,
+the slowest of 120 trips 0.38 s, a new week with 21 offers 1.0 s and again 0.001 s, choosing among
+the offers 0.7 s, memory 324 MB.
+
 ## Database
 
 ```mermaid
@@ -186,7 +204,7 @@ Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404)
 | 4. Months, pay periods, transport costs, income goals, actual hours | Done |
 | 5. Choosing between optional shifts, what-if scenarios | Done, one week at a time |
 | 6. More transport providers | Each needs a real data source |
-| 7. Docker, CI, hosting, automatic schedule refresh | Not started |
+| 7. Docker, CI, automatic refresh, benchmarks, reviews | Done, except choosing a host. CI has not run on GitHub yet, because nothing is pushed |
 
 How each requested feature stands against the code:
 
@@ -212,4 +230,4 @@ How each requested feature stands against the code:
 | A schedule taken as a guarantee | Stated beside every result |
 | Optional shifts mistaken for income | Separate totals everywhere; ones that clash are left out |
 | Browser storage cleared or unreadable | Backup file; unreadable data is set aside, never overwritten |
-| Host needs a 360 MB database file and 300 MB of memory | Decide when choosing hosting |
+| Host needs a 310 MB database file and 320 MB of memory | Listed in [deployment.md](deployment.md) |

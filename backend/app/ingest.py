@@ -3,6 +3,8 @@
 python -m app.ingest cta               download and import the official CTA feed
 python -m app.ingest file path.zip     import a zip you already have
 python -m app.ingest synthetic         import the made-up demo network (always labelled)
+python -m app.ingest refresh           import the CTA feed only if a newer one is out
+python -m app.ingest refresh --every 24    the same, again and again, for a server
 """
 
 import argparse
@@ -19,16 +21,20 @@ import time
 import zipfile
 from array import array
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import closing
 from datetime import UTC, date, datetime
+from email.utils import parsedate_to_datetime
 from itertools import groupby, islice
 from operator import itemgetter
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app import db
+from app.errors import AppError
 from app.gtfs_time import parse_gtfs_time
 from app.labels import route_badge, search_words
 
@@ -57,7 +63,11 @@ class FeedError(Exception):
     """The feed cannot be trusted, so it must not be activated."""
 
 
-def import_feed(zip_path: Path, source_url: str, *, synthetic: bool, target: Path) -> None:
+def import_feed(
+    zip_path: Path, source_url: str, *, synthetic: bool, target: Path,
+    check: Callable[[sqlite3.Connection], None] = lambda _: None,
+) -> None:  # fmt: skip
+    """`check` sees the finished file before it goes live and may refuse it with a FeedError."""
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = target.with_suffix(".staging")
     staging.unlink(missing_ok=True)
@@ -71,6 +81,7 @@ def import_feed(zip_path: Path, source_url: str, *, synthetic: bool, target: Pat
             with zipfile.ZipFile(zip_path) as archive:
                 _load(conn, archive, zip_path, source_url, synthetic)
             conn.commit()
+            check(conn)
         finally:
             conn.close()
         os.replace(staging, target)
@@ -446,17 +457,85 @@ def download(url: str, destination: Path) -> None:
                 file.write(chunk)
 
 
+def active_feed(target: Path) -> dict[str, Any] | None:
+    try:
+        with closing(db.open_schedule(target)) as conn:
+            return dict(conn.execute("SELECT * FROM feed").fetchone())
+    except AppError:  # none yet, or from an older version
+        return None
+
+
+def changed_since(url: str, moment: datetime) -> bool:
+    """Has the agency published again? If its server does not say, assume so."""
+    response = httpx.head(url, follow_redirects=True, timeout=30)
+    response.raise_for_status()
+    changed = response.headers.get("last-modified")
+    return changed is None or parsedate_to_datetime(changed) > moment
+
+
+def refuse_surprises(old: dict[str, Any] | None) -> Callable[[sqlite3.Connection], None]:
+    """Nobody watches an automatic refresh, so a feed that is valid but odd must not go live."""
+
+    def check(conn: sqlite3.Connection) -> None:
+        conn.row_factory = sqlite3.Row
+        new = dict(conn.execute("SELECT * FROM feed").fetchone())
+        today = datetime.now(ZoneInfo(new["timezone"])).date().isoformat()
+        if not new["valid_from"] <= today <= new["valid_until"]:
+            raise FeedError(f"It covers {new['valid_from']} to {new['valid_until']}, not today.")
+        if old and not old["is_synthetic"] and new["trip_count"] < old["trip_count"] / 2:
+            raise FeedError(
+                f"It has {new['trip_count']} trips, down from {old['trip_count']}. "
+                "If that is right, import it with: python -m app.ingest cta"
+            )
+
+    return check
+
+
+def refresh(target: Path, url: str = CTA_URL) -> bool:
+    """Import the feed if a newer one is out. Returns whether the schedule changed."""
+    old = active_feed(target)
+    if old and old["source_url"] == url:
+        if not changed_since(url, datetime.fromisoformat(old["retrieved_at"])):
+            return False
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "feed.zip"
+        download(url, path)
+        import_feed(path, url, synthetic=False, target=target, check=refuse_surprises(old))
+    return True
+
+
+def refresh_forever(target: Path, hours: float) -> None:
+    while True:
+        wait = hours * 3600
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        try:
+            print(now, "New schedule imported." if refresh(target) else "No newer schedule.")
+        except (FeedError, httpx.HTTPError, OSError) as error:
+            print(now, f"Refresh failed, the previous schedule is unchanged. {error}")
+            wait = min(wait, 3600)
+        sys.stdout.flush()
+        time.sleep(wait)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Import a transit schedule.")
-    parser.add_argument("source", choices=["cta", "file", "synthetic"])
+    parser.add_argument("source", choices=["cta", "file", "synthetic", "refresh"])
     parser.add_argument("path", nargs="?", type=Path, help="zip path, for 'file'")
+    parser.add_argument("--every", type=float, help="hours between checks, for 'refresh'")
     args = parser.parse_args()
     if args.source == "file" and args.path is None:
         parser.error("'file' needs a path")
+    if args.every is not None and (args.source != "refresh" or args.every < 1):
+        parser.error("--every goes with 'refresh' and must be at least 1")
 
     started = time.perf_counter()
     target = db.active_db_path()
+    if args.every is not None:
+        refresh_forever(target, args.every)
     try:
+        if args.source == "refresh" and not refresh(target):
+            print("No newer schedule. Nothing was downloaded.")
+            return
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "feed.zip"
             if args.source == "cta":
@@ -465,7 +544,7 @@ def main() -> None:
                 import_feed(path, CTA_URL, synthetic=False, target=target)
             elif args.source == "file":
                 import_feed(args.path, args.path.name, synthetic=False, target=target)
-            else:
+            elif args.source == "synthetic":
                 from app.synthetic import write_feed
 
                 write_feed(path)

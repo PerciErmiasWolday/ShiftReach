@@ -30,7 +30,9 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  :focus-visible {
+  :focus-visible,
+  /* The calendar button inside these does not count as focus-visible on the field. */
+  input:is([type='date'], [type='time']):focus-within {
     outline: 3px solid var(--focus);
     outline-offset: 3px;
   }

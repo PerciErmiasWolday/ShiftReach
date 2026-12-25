@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { getFeed } from './api'
+import { ErrorScreen } from './components/ErrorScreen'
 import type { Week } from './components/WeekNav'
 import { chicagoToday, dateLabel, weekStart } from './format'
 import { EarningsPage } from './pages/EarningsPage'
@@ -122,32 +123,35 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
         <Notices />
         <main id="main" ref={main} tabIndex={-1} className="flex-1 pb-20 outline-none">
-          <Routes>
-            <Route path="/" element={<OverviewPage week={week} />} />
-            <Route path="/schedule" element={<SchedulePage week={week} />} />
-            <Route path="/jobs" element={<JobsPage />} />
-            <Route path="/earnings" element={<EarningsPage week={week} />} />
-            <Route path="/import" element={<ImportPage />} />
-            <Route path="/hours" element={<HoursPage week={week} />} />
-            <Route path="/optimize" element={<OptimizePage week={week} />} />
-            <Route path="/what-if" element={<WhatIfPage week={week} />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/commute" element={<HomePage />} />
-            <Route path="/trip" element={<TripPage />} />
-            <Route path="/results" element={<ResultsPage />} />
-            <Route path="/how-it-works" element={<MethodologyPage />} />
-            <Route
-              path="*"
-              element={
-                <div className="wrap pt-16">
-                  <h1 className="headline text-6xl">That page does not exist</h1>
-                  <Link to="/" className="text-link mt-6 inline-block">
-                    Go to Overview
-                  </Link>
-                </div>
-              }
-            />
-          </Routes>
+          {/* A new address gets a fresh start after a crash. */}
+          <ErrorScreen key={pathname}>
+            <Routes>
+              <Route path="/" element={<OverviewPage week={week} />} />
+              <Route path="/schedule" element={<SchedulePage week={week} />} />
+              <Route path="/jobs" element={<JobsPage />} />
+              <Route path="/earnings" element={<EarningsPage week={week} />} />
+              <Route path="/import" element={<ImportPage />} />
+              <Route path="/hours" element={<HoursPage week={week} />} />
+              <Route path="/optimize" element={<OptimizePage week={week} />} />
+              <Route path="/what-if" element={<WhatIfPage week={week} />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/commute" element={<HomePage />} />
+              <Route path="/trip" element={<TripPage />} />
+              <Route path="/results" element={<ResultsPage />} />
+              <Route path="/how-it-works" element={<MethodologyPage />} />
+              <Route
+                path="*"
+                element={
+                  <div className="wrap pt-16">
+                    <h1 className="headline text-6xl">That page does not exist</h1>
+                    <Link to="/" className="text-link mt-6 inline-block">
+                      Go to Overview
+                    </Link>
+                  </div>
+                }
+              />
+            </Routes>
+          </ErrorScreen>
         </main>
         {TRANSIT_PAGES.includes(pathname) && <Footer />}
       </div>
@@ -194,7 +198,7 @@ function Footer() {
   return (
     <footer className="border-t-2 border-ink">
       <div className="wrap flex flex-wrap justify-between gap-x-10 gap-y-5 py-7 text-sm leading-relaxed">
-        <Link to="/how-it-works" className="text-link">
+        <Link to="/how-it-works" className="text-link py-1">
           How ride checks work
         </Link>
         <p className="max-w-xl">
