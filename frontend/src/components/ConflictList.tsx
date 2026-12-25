@@ -1,14 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { clock, duration } from '../format'
 import { setTravel } from '../planner/edit'
 import { update, usePlanner } from '../planner/store'
 import type { Conflict } from '../planner/types'
+import { noteStep } from '../testNotes'
 import { MinutesInput } from './Field'
 
 /** Problems first, then tight connections, then travel times still to be filled in. */
 export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
+  const { is_sample } = usePlanner()
   const problems = conflicts.filter((c) => c.severity === 'blocking')
+  const clash = problems.length > 0 && !is_sample
+  useEffect(() => {
+    if (clash) noteStep('clash')
+  }, [clash])
   const tight = conflicts.filter((c) => c.severity === 'warning')
   // One question per pair of places, however many times that trip comes up.
   const unknown = new Map<string, Conflict>()

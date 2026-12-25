@@ -1,3 +1,4 @@
+import { newId } from '../id'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Field, MinutesInput, MoneyInput } from '../components/Field'
@@ -122,7 +123,7 @@ function Places() {
                 if (!trimmed) return
                 update((p) => ({
                   ...p,
-                  locations: [...p.locations, newPlace(crypto.randomUUID(), trimmed)],
+                  locations: [...p.locations, newPlace(newId(), trimmed)],
                 }))
                 setName('')
               }}

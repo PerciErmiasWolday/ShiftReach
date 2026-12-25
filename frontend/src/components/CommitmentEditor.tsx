@@ -1,3 +1,4 @@
+import { newId } from '../id'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, dateLabel, weekdayOf } from '../format'
@@ -394,7 +395,7 @@ export function CommitmentEditor({
                     occurrence: null,
                     commitment: {
                       ...c,
-                      id: crypto.randomUUID(),
+                      id: newId(),
                       date: addDays(occurrence, 1),
                       repeat: null,
                       skip_dates: [],

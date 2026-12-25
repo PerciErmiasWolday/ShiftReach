@@ -16,7 +16,7 @@ export class ErrorScreen extends Component<{ children: ReactNode }, { failed: bo
         <h1 className="headline text-6xl">This page broke</h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed">
           Your schedule is still saved in this browser. Reload to try again. If it keeps happening,
-          download a backup first.
+          download a backup, then report it from the Help page.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-6">
           <button type="button" className="btn" onClick={() => window.location.reload()}>

@@ -1,4 +1,5 @@
 /** Blank entries for the editors to start from. */
+import { newId } from '../id'
 import { JOB_COLORS } from './display'
 import type { Commitment, Employer, Plan, Role } from './types'
 
@@ -15,7 +16,7 @@ export function newCommitment(plan: Plan, date: string, start = '09:00'): Editin
   return {
     occurrence: null,
     commitment: {
-      id: crypto.randomUUID(),
+      id: newId(),
       kind: job ? 'shift' : 'class',
       title: '',
       date,
@@ -39,7 +40,7 @@ export function newCommitment(plan: Plan, date: string, start = '09:00'): Editin
 }
 
 export const newRole = (): Role => ({
-  id: crypto.randomUUID(),
+  id: newId(),
   name: '',
   rates: [{ hourly: '', effective_from: null }],
   break_minutes: 0,
@@ -52,7 +53,7 @@ export function newJob(plan: Plan): Employer {
   const names = Object.keys(JOB_COLORS)
   const unused = names.find((n) => !plan.employers.some((e) => e.color === n))
   return {
-    id: crypto.randomUUID(),
+    id: newId(),
     name: '',
     color: unused ?? 'steel',
     location_id: null,

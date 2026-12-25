@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { checkRideHome, type RideHome, type RideHomeRequest } from '../api'
 import { OvertimeExplorer } from '../components/OvertimeExplorer'
 import { clock, dateLabel, day, duration } from '../format'
+import { noteCount } from '../testNotes'
 import type { RideState } from './HomePage'
 
 export function ResultsPage() {
@@ -14,6 +16,12 @@ export function ResultsPage() {
 function Results({ state }: { state: RideState }) {
   const { request } = state
   const result = useQuery({ queryKey: ['ride', request], queryFn: () => checkRideHome(request) })
+  const outcome = result.isError
+    ? 'failed'
+    : result.data && (result.data.rides.length ? 'found' : 'none')
+  useEffect(() => {
+    if (outcome) noteCount(`trips_${outcome}`)
+  }, [outcome])
 
   if (result.isPending)
     return (

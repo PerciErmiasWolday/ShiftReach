@@ -11,9 +11,37 @@
       name="description"
       content="Plan several jobs and classes in one week: pay, clashes and travel."
     />
+    <style>
+      #not-started {
+        max-width: 34rem;
+        padding: 2rem;
+        font: 1.125rem/1.6 sans-serif;
+        visibility: hidden;
+        animation: show-not-started 0s 6s forwards;
+      }
+      @keyframes show-not-started {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Replaced when ShiftRun starts. If it cannot, this appears after a few seconds. -->
+      <p id="not-started">
+        ShiftRun has not started. It needs JavaScript and an up-to-date browser. Reload the page, or
+        try a current Chrome, Safari, Firefox or Edge. A schedule you saved here is still in this
+        browser.
+      </p>
+      <noscript>
+        <style>
+          #not-started {
+            animation-delay: 0s;
+          }
+        </style>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

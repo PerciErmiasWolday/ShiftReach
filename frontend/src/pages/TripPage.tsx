@@ -8,6 +8,7 @@ import { legSteps } from '../components/legSteps'
 import { StopPicker } from '../components/StopPicker'
 import { chicagoToday, clock, duration, minutesBetween } from '../format'
 import { usePlanner } from '../planner/store'
+import { noteCount } from '../testNotes'
 
 export function TripPage() {
   const { plan } = usePlanner()
@@ -17,7 +18,11 @@ export function TripPage() {
   const [time, setTime] = useState('09:00')
   const [arriveBy, setArriveBy] = useState(true)
   const [tried, setTried] = useState(false)
-  const search = useMutation({ mutationFn: searchJourneys })
+  const search = useMutation({
+    mutationFn: searchJourneys,
+    onSuccess: ({ journeys }) => noteCount(journeys.length ? 'trips_found' : 'trips_none'),
+    onError: () => noteCount('trips_failed'),
+  })
   const missing = (stop: Place | null) =>
     tried && !stop ? 'Pick a stop from the list.' : undefined
 

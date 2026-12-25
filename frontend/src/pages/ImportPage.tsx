@@ -16,6 +16,7 @@ import {
 import { acceptedByDefault, applyImport, setRules } from '../planner/edit'
 import { replaceAll, usePlanner } from '../planner/store'
 import type { Change, ImportPreview, Plan } from '../planner/types'
+import { noteCount } from '../testNotes'
 
 /** Half a year is a semester, or as far ahead as shifts are posted. */
 const DAYS_AHEAD = 180
@@ -97,8 +98,9 @@ function Choose({ onChoose }: { onChoose: (source: Source) => void }) {
           <Google onChoose={onChoose} />
         ) : (
           <p className="mt-3 max-w-2xl leading-relaxed">
-            Not set up on this copy of ShiftRun. Until it is, export your Google calendar as a file.
-            The project’s docs/google-calendar.md explains the setup.
+            Not available on this copy of ShiftRun yet. Until it is, export your Google calendar as
+            a file: on a computer, open Google Calendar’s settings, choose the calendar, then
+            “Export calendar”.
           </p>
         )}
       </section>
@@ -176,6 +178,11 @@ function Google({ onChoose }: { onChoose: (source: Source) => void }) {
           {error.message}
         </p>
       )}
+      {ready.isError && (
+        <button type="button" className="text-link min-h-11" onClick={() => void ready.refetch()}>
+          Try again
+        </button>
+      )}
     </div>
   )
 }
@@ -201,6 +208,10 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
   const data = preview.data
   const loaded = Boolean(data)
   useEffect(() => heading.current?.focus(), [loaded])
+  const failed = preview.isError
+  useEffect(() => {
+    if (failed) noteCount('calendars_failed')
+  }, [failed])
 
   if (preview.isError)
     return (
@@ -243,6 +254,7 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
       },
       `${name} imported.`,
     )
+    noteCount('calendars_imported')
     void navigate('/schedule')
   }
 

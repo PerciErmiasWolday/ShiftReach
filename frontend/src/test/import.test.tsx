@@ -134,3 +134,12 @@ test('Google: an expired sign-in asks to connect again, a refusal is not retried
   await expect(getAll('t', '/x', {}, 1)).rejects.toThrow('would not open')
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test('Google: no network, a switched-off API and a flood each say what is wrong', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+  await expect(getAll('t', '/x', {}, 1)).rejects.toThrow('Google cannot be reached')
+  replies([403, { error: { errors: [{ reason: 'accessNotConfigured' }] } }])
+  await expect(getAll('t', '/x', {}, 1)).rejects.toThrow('not turned on')
+  replies([200, { items: Array.from({ length: 5001 }, () => 1), nextPageToken: 'more' }])
+  await expect(getAll('t', '/x', {}, 1)).rejects.toThrow('too many events')
+})

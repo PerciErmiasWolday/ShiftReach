@@ -284,6 +284,33 @@ def test_google_events_import_update_and_disappear() -> None:
     assert sorted(states(preview(None, mine, **google(REPEAT)))) == ["removed", "unchanged"]
 
 
+def test_google_cancelled_repeats_time_zones_and_all_day_events() -> None:
+    start = google_plan()
+    mine = accept(start, preview(None, start, **google(SINGLE, REPEAT)))
+    # One date of a series cancelled: Google promises only these three fields.
+    names = ("id", "recurringEventId", "originalStartTime")
+    cancelled = {k: REPEAT[k] for k in names} | {"status": "cancelled"}
+    assert sorted(states(preview(None, mine, **google(SINGLE, cancelled)))) == [
+        "removed",
+        "unchanged",
+    ]
+    # The same moment written in another time zone is not a change.
+    utc = SINGLE | {
+        "start": {"dateTime": "2027-01-05T22:00:00Z"},
+        "end": {"dateTime": "2027-01-06T02:00:00Z"},
+    }
+    assert states(preview(None, mine, **google(utc, REPEAT))) == ["unchanged", "unchanged"]
+    # A summer shift keeps its clock time across the clock change.
+    summer = {"id": "g3", "summary": "Supervisor", "start": {"dateTime": "2027-04-05T14:00:00Z"},
+              "end": {"dateTime": "2027-04-05T18:00:00Z"}}  # fmt: skip
+    (change,) = preview(None, start, **google(summer))["changes"]
+    assert (change["commitment"]["start"], change["commitment"]["end"]) == ("09:00:00", "13:00:00")
+    holiday = {"id": "g4", "summary": "Supervisor", "start": {"date": "2027-01-18"},
+               "end": {"date": "2027-01-19"}}  # fmt: skip
+    (change,) = preview(None, start, **google(holiday))["changes"]
+    assert change["state"] == "unsupported" and change["commitment"] is None
+
+
 def test_request_must_have_exactly_one_source() -> None:
     body = {"plan": plan(), "first": "2027-01-04", "last": "2027-04-30"}
     assert client.post("/api/v1/calendar/preview", json=body).status_code == 422

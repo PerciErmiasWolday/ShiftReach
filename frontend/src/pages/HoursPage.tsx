@@ -1,3 +1,4 @@
+import { newId } from '../id'
 import { useState } from 'react'
 import { AnalysisProblem } from '../components/AnalysisProblem'
 import { Field, HoursInput, MinutesInput, MoneyInput } from '../components/Field'
@@ -65,7 +66,7 @@ function Shift({ item }: { item: Item }) {
   )
   if (!c?.employer_id) return null
   const planned: WorkRecord = {
-    id: existing?.id ?? crypto.randomUUID(),
+    id: existing?.id ?? newId(),
     commitment_id: c.id,
     employer_id: c.employer_id,
     date: item.date,
@@ -323,7 +324,7 @@ function PayStubs() {
           event.preventDefault()
           update((p) =>
             savePaycheck(p, {
-              id: crypto.randomUUID(),
+              id: newId(),
               employer_id: job,
               first,
               last,

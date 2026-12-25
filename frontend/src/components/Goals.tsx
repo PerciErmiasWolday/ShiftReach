@@ -1,3 +1,4 @@
+import { newId } from '../id'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dateLabel, duration, money } from '../format'
@@ -121,7 +122,7 @@ export function Goals({ date }: { date: string }) {
           const job = withPeriods.find((e) => e.id === period)
           update((p) =>
             saveGoal(p, {
-              id: crypto.randomUUID(),
+              id: newId(),
               amount,
               period: job ? 'pay_period' : (period as 'week' | 'month'),
               employer_id: job?.id ?? null,

@@ -12,7 +12,7 @@ export function MethodologyPage() {
           ? 'A made-up demo network is loaded right now. Its results are not real service.'
           : 'The schedule the Chicago Transit Authority publishes for developers (GTFS Schedule).',
         feed
-          ? `The loaded copy was imported ${day(feed.retrieved_at)} and covers ${dateLabel(feed.valid_from)} to ${dateLabel(feed.valid_until)}. It is updated by hand for now.`
+          ? `The loaded copy was imported ${day(feed.retrieved_at)} and covers ${dateLabel(feed.valid_from)} to ${dateLabel(feed.valid_until)}.`
           : 'The schedule’s details are unavailable at the moment.',
       ],
     ],

@@ -20,6 +20,9 @@ const API = 'https://www.googleapis.com/calendar/v3'
 const FIELDS =
   'nextPageToken,items(id,status,summary,location,recurringEventId,originalStartTime,start,end)'
 const TRIES = 4
+const MOST_WAIT = 30_000
+/** The server takes no more than this in one go. */
+const MOST_EVENTS = 5000
 
 interface TokenReply {
   access_token?: string
@@ -31,7 +34,7 @@ interface Gsi {
     client_id: string
     scope: string
     callback: (reply: TokenReply) => void
-    error_callback: () => void
+    error_callback: (error: { type?: string }) => void
   }): { requestAccessToken(): void }
   revoke(token: string, done: () => void): void
 }
@@ -77,7 +80,14 @@ export function connectGoogle(): Promise<void> {
           token = reply.access_token
           resolve()
         },
-        error_callback: () => reject(new Error('Google sign-in was closed or blocked.')),
+        error_callback: ({ type }) =>
+          reject(
+            new Error(
+              type === 'popup_failed_to_open'
+                ? 'Your browser blocked Google’s sign-in window. Allow pop-ups for this site and try again.'
+                : 'Google’s sign-in window was closed before it finished. Nothing was connected.',
+            ),
+          ),
       })
       .requestAccessToken()
   })
@@ -98,18 +108,28 @@ async function get<T>(
   wait: number,
 ) {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(`${API}${path}?${new URLSearchParams(query).toString()}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    })
+    let response: Response
+    try {
+      response = await fetch(`${API}${path}?${new URLSearchParams(query).toString()}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(MOST_WAIT),
+      })
+    } catch {
+      throw new Error('Google cannot be reached right now. Check your connection and try again.')
+    }
     if (response.ok) return (await response.json()) as T
     if (response.status === 401) {
       token = null
       throw new SignInExpired()
     }
+    const refused = response.status === 403 ? await response.text() : ''
+    // Only the person who set up this copy can fix this one, so it should not look like a bad day.
+    if (/accessNotConfigured|SERVICE_DISABLED/.test(refused))
+      throw new Error(
+        'The Google Calendar API is not turned on for this copy of ShiftRun. Tell whoever runs it.',
+      )
     const busy =
-      response.status === 429 ||
-      response.status >= 500 ||
-      (response.status === 403 && /rateLimitExceeded/i.test(await response.text()))
+      response.status === 429 || response.status >= 500 || /rateLimitExceeded/i.test(refused)
     if (!busy) throw new Error('Google would not open that calendar.')
     if (attempt === TRIES) throw new Error('Google Calendar is not answering. Try again soon.')
     // Wait 1, 2, then 4 seconds, plus a little so that everyone does not retry together.
@@ -134,6 +154,8 @@ export async function getAll<T>(
       wait,
     )
     items.push(...(reply.items ?? []))
+    if (items.length > MOST_EVENTS)
+      throw new Error('That calendar has too many events in the next six months to read at once.')
     page = reply.nextPageToken
   } while (page)
   return items

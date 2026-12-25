@@ -1,4 +1,5 @@
 /** Pure changes to a plan. Each returns a new plan and leaves the old one alone, for undo. */
+import { newId } from '../id'
 import type {
   Goal,
   Paycheck,
@@ -46,12 +47,7 @@ export const skipDate = (plan: Plan, id: string, date: string): Plan => ({
 })
 
 /** Change one date only: skip it in the series and add a one-off in its place. */
-export const saveOneDate = (
-  plan: Plan,
-  c: Commitment,
-  date: string,
-  id: string = crypto.randomUUID(),
-): Plan =>
+export const saveOneDate = (plan: Plan, c: Commitment, date: string, id: string = newId()): Plan =>
   saveCommitment(skipDate(plan, c.id, date), {
     ...c,
     id,

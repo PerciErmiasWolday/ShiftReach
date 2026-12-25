@@ -17,7 +17,8 @@ export const clock = (iso: string) => clockFormat.format(new Date(iso))
 export const day = (iso: string) => dayFormat.format(new Date(iso))
 
 /** Today's date in Chicago as YYYY-MM-DD. */
-export const chicagoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format()
+export const chicagoToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(Date.now())
 
 /** A plain calendar date (no time zone involved), optionally shifted by whole days. */
 export function dateLabel(isoDate: string, addDays = 0, weekday: 'short' | 'long' = 'short') {

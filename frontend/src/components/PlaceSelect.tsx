@@ -1,3 +1,4 @@
+import { newId } from '../id'
 import { useState } from 'react'
 import { newPlace, update, usePlanner } from '../planner/store'
 
@@ -19,7 +20,7 @@ export function PlaceSelect({
   const add = () => {
     const trimmed = name?.trim()
     if (!trimmed) return
-    const id = crypto.randomUUID()
+    const id = newId()
     update((p) => ({ ...p, locations: [...p.locations, newPlace(id, trimmed)] }))
     onChange(id)
     setName(null)

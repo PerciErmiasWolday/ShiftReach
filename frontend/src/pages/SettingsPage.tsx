@@ -1,35 +1,14 @@
-import { useMutation } from '@tanstack/react-query'
-import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { analyzeSchedule } from '../api'
 import { Field, HoursInput, MinutesInput, MoneyInput } from '../components/Field'
-import { chicagoToday, clock, day } from '../format'
+import { YourData } from '../components/YourData'
+import { clock, day } from '../format'
 import { disconnectGoogle } from '../google'
-import { downloadBackup } from '../planner/backup'
 import { disconnect } from '../planner/edit'
-import { deleteEverything, parseSaved, replaceAll, update, usePlanner } from '../planner/store'
+import { replaceAll, update, usePlanner } from '../planner/store'
 import type { Calendar } from '../planner/types'
 
 export function SettingsPage() {
   const { plan, week_starts } = usePlanner()
-  const file = useRef<HTMLInputElement>(null)
-  const confirmDelete = useRef<HTMLDialogElement>(null)
-
-  const restore = useMutation({
-    mutationFn: async (chosen: File) => {
-      let saved
-      try {
-        saved = parseSaved(await chosen.text())
-      } catch {
-        throw new Error('That file is not a ShiftRun backup. Nothing was changed.')
-      }
-      // The server checks every field, so a damaged file never replaces a good schedule.
-      await analyzeSchedule(saved.plan, chicagoToday(), 1)
-      return saved
-    },
-    onSuccess: (saved) => replaceAll(saved, 'Backup restored.'),
-  })
-
   const setting = (change: Partial<typeof plan.settings>) =>
     update((p) => ({ ...p, settings: { ...p.settings, ...change } }))
 
@@ -157,71 +136,28 @@ export function SettingsPage() {
           ))}
         </ul>
       )}
+      {plan.calendars.some((c) => c.id.startsWith('google:')) && (
+        <p className="mt-3 text-soft">
+          ShiftRun keeps no Google sign-in. To take back the permission as well, remove ShiftRun{' '}
+          <a
+            className="text-link"
+            href="https://myaccount.google.com/permissions"
+            target="_blank"
+            rel="noreferrer"
+          >
+            in your Google account
+          </a>
+          .
+        </p>
+      )}
       <Link to="/import" className="text-link mt-3 inline-block py-2">
         Import a calendar
       </Link>
 
-      <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Your data</h2>
-      <p className="mt-4 leading-relaxed">
-        Your schedule is saved in this browser, on this device, where anyone who uses it can see it.
-        It is sent to ShiftRun’s server only to work out pay and clashes, and is not kept there.
-        Clearing your browser’s data deletes it, so download a copy now and then.
-      </p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" className="btn" onClick={downloadBackup}>
-          Download a copy
-        </button>
-        <button
-          type="button"
-          className="btn-quiet"
-          disabled={restore.isPending}
-          onClick={() => file.current?.click()}
-        >
-          Restore from a copy
-        </button>
-        <button
-          type="button"
-          className="btn-quiet"
-          onClick={() => confirmDelete.current?.showModal()}
-        >
-          Delete everything
-        </button>
-      </div>
-      <input
-        ref={file}
-        type="file"
-        accept="application/json,.json"
-        className="hidden"
-        aria-label="Backup file"
-        onChange={(event) => {
-          const chosen = event.target.files?.[0]
-          if (chosen) restore.mutate(chosen)
-          event.target.value = ''
-        }}
-      />
-      {restore.isError && (
-        <p role="alert" className="mt-4 font-medium text-signal">
-          {restore.error.message}
-        </p>
-      )}
-      <dialog ref={confirmDelete} className="notice" aria-labelledby="delete-title">
-        <h2 id="delete-title" className="font-display text-3xl font-black">
-          Delete everything?
-        </h2>
-        <p className="mt-3">
-          Your jobs, shifts, classes and places will be removed from this browser. This cannot be
-          undone.
-        </p>
-        <form method="dialog" className="mt-6 flex flex-wrap gap-2">
-          <button className="btn" onClick={deleteEverything}>
-            Delete everything
-          </button>
-          <button className="btn-quiet">Keep it</button>
-        </form>
-      </dialog>
+      <YourData />
       <p className="mt-14">
-        <Link to="/how-it-works" className="text-link py-1">
-          How ride checks work
+        <Link to="/help" className="text-link py-1">
+          Help, limits and reporting a problem
         </Link>
       </p>
     </div>

@@ -117,11 +117,15 @@ export interface RideHome {
   feed: Feed
 }
 
+const MOST_WAIT = 45_000 // longer than the server ever takes
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api/v1${path}`, init)
-  } catch {
+    response = await fetch(`/api/v1${path}`, { signal: AbortSignal.timeout(MOST_WAIT), ...init })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError')
+      throw new Error('ShiftRun took too long to answer. Try again in a minute.')
     throw new Error('ShiftRun cannot be reached right now. Check your connection and try again.')
   }
   const body: unknown = await response.json().catch(() => null)

@@ -5,9 +5,13 @@
  * straight away, so a refresh loses nothing, and other open tabs pick it up.
  */
 import { useSyncExternalStore } from 'react'
+import { forgetEverything } from '../device'
+import { VERSION as APP_VERSION } from '../version'
 import type { Location, Plan } from './types'
 
 const KEY = 'shiftrun.planner'
+/** The shape of what is saved and of backup files. Raise it when an older ShiftRun could not cope,
+ * and convert older ones in parseSaved. */
 const VERSION = 1
 
 export interface Saved {
@@ -59,19 +63,28 @@ const fresh: State = {
   undo: null,
 }
 
+export class NewerVersion extends Error {
+  constructor() {
+    super('This was saved by a newer version of ShiftRun. Reload the page and try again.')
+  }
+}
+
 /** Checks the outline only. The server checks every field before a backup file is accepted. */
 export function parseSaved(text: string): Saved {
   const data = JSON.parse(text) as Partial<Saved> | null
+  if (typeof data?.version === 'number' && data.version > VERSION) throw new NewerVersion()
   const plan = data?.plan
   const lists = [plan?.employers, plan?.locations, plan?.travel_times, plan?.commitments]
   if (data?.version !== VERSION || !plan?.settings || !lists.every(Array.isArray))
     throw new Error('This is not a ShiftRun schedule.')
+  // Take only what belongs to a plan. Older saved schedules lack the fields added since.
+  const known = Object.fromEntries(
+    Object.entries(emptyPlan).map(([part, empty]) => [part, plan[part as keyof Plan] ?? empty]),
+  ) as unknown as Plan
   return {
     version: VERSION,
-    // Older saved schedules lack the fields added since.
     plan: {
-      ...emptyPlan,
-      ...plan,
+      ...known,
       settings: { ...emptyPlan.settings, ...plan.settings },
       locations: plan.locations.map((l) => ({ ...newPlace(l.id, l.name), ...l })),
     },
@@ -80,21 +93,30 @@ export function parseSaved(text: string): Saved {
   }
 }
 
+const UNREADABLE = `${KEY}.unreadable`
+const CANNOT_SAVE =
+  'This browser is not letting ShiftRun save, so your changes will be lost when you close the page. Leave private browsing, or allow this site to store data.'
+
 function read(): State {
-  let text: string | null = null
+  let text: string | null
   try {
     text = localStorage.getItem(KEY)
+  } catch {
+    return { ...fresh, problem: CANNOT_SAVE }
+  }
+  try {
     return text === null ? fresh : { ...fresh, ...parseSaved(text) }
   } catch {
     // Never overwrite something we could not read: put it aside first.
     try {
-      if (text !== null) localStorage.setItem(`${KEY}.unreadable`, text)
+      if (text !== null) localStorage.setItem(UNREADABLE, text)
     } catch {
-      /* Storage is unavailable; the message below covers it. */
+      /* No room for a second copy. The first is still there until something is changed. */
     }
     return {
       ...fresh,
-      problem: 'Your saved schedule could not be read. A copy was kept in this browser.',
+      problem:
+        'Your saved schedule could not be read. Nothing was deleted: download it under Settings, Your data.',
     }
   }
 }
@@ -113,8 +135,7 @@ function write({ version, plan, week_starts, is_sample }: Saved, undo: State['un
   try {
     localStorage.setItem(KEY, JSON.stringify(saved))
   } catch {
-    problem =
-      'This browser is not letting ShiftRun save. Your changes will be lost when you close the page.'
+    problem = CANNOT_SAVE
   }
   publish({ ...saved, problem, undo })
 }
@@ -135,14 +156,37 @@ export const replaceAll = (next: Partial<Saved>, label?: string) =>
   write({ ...saved(), ...next }, label ? { label, saved: saved() } : null)
 export const undo = () => state.undo && write(state.undo.saved, null)
 export const dismissUndo = () => publish({ ...state, undo: null })
-export const exportText = () => JSON.stringify(saved(), null, 2)
-export function deleteEverything() {
+/** Everything the user has entered, and nothing else: a Google sign-in is never part of it. */
+export const exportText = () =>
+  JSON.stringify(
+    {
+      app: 'ShiftRun',
+      app_version: APP_VERSION,
+      exported_at: new Date().toISOString(),
+      ...saved(),
+    },
+    null,
+    2,
+  )
+/** Something saved earlier that this version could not open. */
+export function unreadableCopy(): string | null {
+  try {
+    return localStorage.getItem(UNREADABLE)
+  } catch {
+    return null
+  }
+}
+/** Put the sample away. */
+export function clearPlan() {
   try {
     localStorage.removeItem(KEY)
-    localStorage.removeItem(`${KEY}.unreadable`)
   } catch {
-    /* Nothing was stored. */
+    /* It was never stored. */
   }
+  publish(fresh)
+}
+export function deleteEverything() {
+  forgetEverything()
   publish(fresh)
 }
 /** Read storage again: used when another tab saves, and by tests. */

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { BackupReminder } from '../components/BackupReminder'
 import { ClashNote } from '../components/ClashNote'
+import { GetStarted } from '../components/GetStarted'
 import { GoalProgress } from '../components/Goals'
 import { RouteSummary } from '../components/Legs'
 import { TrainScene } from '../components/TrainScene'
@@ -72,6 +74,11 @@ function Welcome() {
           There is no account. Your schedule is saved in this browser. It is sent to ShiftRun’s
           server only to work out pay and clashes, and is not kept there.
         </p>
+        <p className="mt-2">
+          <Link to="/help" className="text-link inline-block py-2">
+            How it works, and what it does not know
+          </Link>
+        </p>
       </div>
     </>
   )
@@ -113,6 +120,8 @@ function Dashboard({ week }: { week: Week }) {
       </div>
       <div className="wrap space-y-12 pt-8">
         {error && <AnalysisProblem error={error} />}
+        <GetStarted />
+        <BackupReminder />
         {!error && ahead.isPending && (
           <p role="status" className="text-lg">
             Working out your week…
