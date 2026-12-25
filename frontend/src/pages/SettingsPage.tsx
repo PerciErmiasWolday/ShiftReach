@@ -70,6 +70,23 @@ export function SettingsPage() {
             }
           />
         </Field>
+        <Field label="Most changes on a bus or train trip">
+          <select
+            className="field"
+            value={plan.settings.max_transfers}
+            onChange={(event) =>
+              update((p) => ({
+                ...p,
+                settings: { ...p.settings, max_transfers: Number(event.target.value) },
+              }))
+            }
+          >
+            <option value={0}>None, direct only</option>
+            <option value={1}>1</option>
+            <option value={2}>2</option>
+            <option value={3}>3</option>
+          </select>
+        </Field>
       </div>
 
       <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Your data</h2>

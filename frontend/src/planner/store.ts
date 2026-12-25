@@ -5,7 +5,7 @@
  * straight away, so a refresh loses nothing, and other open tabs pick it up.
  */
 import { useSyncExternalStore } from 'react'
-import type { Plan } from './types'
+import type { Location, Plan } from './types'
 
 const KEY = 'shiftrun.planner'
 const VERSION = 1
@@ -28,12 +28,20 @@ export const emptyPlan: Plan = {
     currency: 'USD',
     home_location_id: null,
     buffer_minutes: 10,
+    max_transfers: 2,
   },
   employers: [],
   locations: [],
   travel_times: [],
   commitments: [],
 }
+export const newPlace = (id: string, name: string): Location => ({
+  id,
+  name,
+  place_id: null,
+  stop_name: null,
+  walk_minutes: 5,
+})
 const fresh: State = {
   version: VERSION,
   plan: emptyPlan,
@@ -52,7 +60,12 @@ export function parseSaved(text: string): Saved {
     throw new Error('This is not a ShiftRun schedule.')
   return {
     version: VERSION,
-    plan,
+    // Schedules saved before transit stops existed lack these fields.
+    plan: {
+      ...plan,
+      settings: { ...emptyPlan.settings, ...plan.settings },
+      locations: plan.locations.map((l) => ({ ...newPlace(l.id, l.name), ...l })),
+    },
     week_starts: data.week_starts === 'sunday' ? 'sunday' : 'monday',
     is_sample: data.is_sample === true,
   }

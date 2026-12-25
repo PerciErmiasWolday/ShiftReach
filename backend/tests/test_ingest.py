@@ -19,7 +19,7 @@ def build(folder: Path, overrides: dict[str, str | None] | None = None) -> Path:
 def test_records_feed_facts(conn: sqlite3.Connection) -> None:
     feed = conn.execute("SELECT * FROM feed").fetchone()
     assert (feed["valid_from"], feed["valid_until"]) == ("2026-12-01", "2027-12-31")
-    assert (feed["trip_count"], feed["stop_time_count"]) == (14, 42)
+    assert (feed["trip_count"], feed["stop_time_count"]) == (17, 48)
     assert feed["max_departure_seconds"] == 26 * 3600 + 10 * 60  # last train reaches home 26:10
 
 

@@ -17,7 +17,9 @@ from zoneinfo import ZoneInfo
 
 from app.errors import AppError
 from app.gtfs_time import local_instant
+from app.journeys import Journey, Router
 from app.routing import (
+    Leg,
     Place,
     Ride,
     active_services,
@@ -121,7 +123,9 @@ def analyze(
     shift_end_date: date,
     shift_end_time: time,
     limits: Limits,
+    max_transfers: int = 0,
 ) -> Analysis:
+    """With `max_transfers`, journeys with changes fill in whenever direct rides leave a gap."""
     if origin_id == destination_id:
         raise AppError("INVALID_LOCATION", "Work and home are the same stop. Choose two stops.")
     origin, destination = get_place(conn, origin_id), get_place(conn, destination_id)
@@ -150,14 +154,24 @@ def analyze(
 
     first, last = evening.reaches_stop(0), evening.reaches_stop(MAX_DELAY)
     rides = find_rides(conn, origin_id, destination_id, first - LOOK_AROUND, last + LOOK_AROUND)
-    if not rides and not direct_route_exists(conn, origin_id, destination_id):
-        return result("UNSUPPORTED_ROUTING")
-
     scenarios = [_scenario(evening, rides, delay) for delay in range(MAX_DELAY + 1)]
+    notes = []
+    if max_transfers and any(s.best is None for s in scenarios):
+        journeys = Router(conn, max_transfers).every_journey(
+            origin_id, destination_id, first, last, LOOK_AROUND
+        )
+        if any(j.rides == 0 for j in journeys):
+            walk = -int(-(journeys[-1].arrival - journeys[-1].departure).total_seconds() // 60)
+            notes.append(f"These two stops are close: about {walk} minutes on foot.")
+        rides += [_as_ride(j) for j in journeys if j.rides > 1]
+        rides.sort(key=lambda r: (r.departure, r.arrival))
+        scenarios = [_scenario(evening, rides, delay) for delay in range(MAX_DELAY + 1)]
+    elif not max_transfers and not rides:
+        if not direct_route_exists(conn, origin_id, destination_id):
+            return result("UNSUPPORTED_ROUTING")
     broken = next((s.delay_minutes for s in scenarios if s.best is None), None)
     problem = None if broken is None else _explain(evening, rides, broken)
 
-    notes = []
     window_dates = {t.astimezone(tz).date() for t in (first, last + LOOK_AROUND)}
     if any(not valid_from <= d <= valid_until for d in window_dates):
         notes.append(
@@ -167,6 +181,30 @@ def analyze(
     if not active_services(conn, shift_end_date):
         notes.append(f"The schedule lists no service at all on {shift_end_date}.")
     return result("", problem, notes, rides, scenarios)
+
+
+def _as_ride(journey: Journey) -> Ride:
+    """A journey with changes, in the shape the evening's rules already understand."""
+    first = next(leg for leg in journey.legs if leg.route)
+    return Ride(
+        trip_id="",
+        service_date=journey.departure.date(),
+        departure=journey.departure,
+        arrival=journey.arrival,
+        from_stop=journey.legs[0].from_stop,
+        to_stop=journey.legs[-1].to_stop,
+        headsign=first.headsign,
+        route=first.route or {},
+        legs=journey.legs,
+    )
+
+
+def legs_of(ride: Ride) -> tuple[Leg, ...]:
+    return ride.legs or (
+        Leg(
+            ride.departure, ride.arrival, ride.from_stop, ride.to_stop, ride.route, ride.headsign
+        ),
+    )  # fmt: skip
 
 
 def _scenario(evening: Evening, rides: list[Ride], delay: int) -> Scenario:

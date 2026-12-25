@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { RouteSummary } from '../components/Legs'
 import { TrainScene } from '../components/TrainScene'
 import type { Week } from '../components/WeekNav'
 import { chicagoToday, clock, day, duration, money, weekStart } from '../format'
@@ -104,6 +105,11 @@ function Dashboard({ week }: { week: Week }) {
       </div>
       <div className="wrap space-y-12 pt-8">
         {error && <AnalysisProblem error={error} />}
+        {!error && ahead.isPending && (
+          <p role="status" className="text-lg">
+            Working out your week…
+          </p>
+        )}
         {pay && (
           <section aria-labelledby="this-week">
             <h2 id="this-week" className="subhead">
@@ -190,7 +196,15 @@ function Next({ data }: { data: Analysis }) {
       {trip?.leave_by && trip.minutes ? (
         <p className="mt-4 text-xl">
           Leave {from} by <strong className="font-semibold">{clock(trip.leave_by)}</strong>. The
-          trip takes {duration(trip.minutes)} by your estimate.
+          trip takes {duration(trip.minutes)}
+          {trip.legs.length ? (
+            <>
+              {' '}
+              by <RouteSummary legs={trip.legs} />.
+            </>
+          ) : (
+            ', by your estimate.'
+          )}
         </p>
       ) : null}
       {clashes > 0 && (

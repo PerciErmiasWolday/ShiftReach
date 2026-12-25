@@ -39,6 +39,17 @@ export interface RideHomeRequest {
   boarding_buffer_minutes: number
   max_wait_minutes: number
   max_commute_minutes: number
+  max_transfers: number
+}
+
+/** One ride, or a walk between stops when `route` is null. */
+export interface Leg {
+  departure: string
+  arrival: string
+  from_stop: string
+  to_stop: string
+  headsign: string
+  route: RouteBadge | null
 }
 
 export interface Ride {
@@ -49,6 +60,7 @@ export interface Ride {
   to_stop: string
   headsign: string
   route: RouteBadge
+  legs: Leg[]
 }
 
 /** What happens when leaving this many minutes late. `ride` indexes into `rides`. */
@@ -125,4 +137,25 @@ export const analyzeSchedule = (plan: Plan, start: string, days: number) =>
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ plan, start, days }),
+  })
+
+export interface JourneyOption {
+  departure: string
+  arrival: string
+  transfers: number
+  legs: Leg[]
+}
+export interface JourneyQuestion {
+  from_place_id: string
+  to_place_id: string
+  date: string
+  time: string
+  arrive_by: boolean
+  max_transfers: number
+}
+export const searchJourneys = (question: JourneyQuestion) =>
+  request<{ origin: Place; destination: Place; journeys: JourneyOption[] }>('/journeys/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(question),
   })

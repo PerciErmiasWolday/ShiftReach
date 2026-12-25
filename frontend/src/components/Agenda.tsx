@@ -1,5 +1,6 @@
 import { clock, dateLabel, duration, money } from '../format'
 import { describe, troubleWith } from '../planner/display'
+import { RouteSummary } from './Legs'
 import type { Analysis, Item, Journey, Plan } from '../planner/types'
 
 /**
@@ -51,6 +52,20 @@ const Track = ({ children }: { children: React.ReactNode }) => (
   </p>
 )
 
+const HowLong = ({ trip }: { trip: Journey }) => (
+  <>
+    {duration(trip.minutes ?? 0)}
+    {trip.legs.length ? (
+      <>
+        {' '}
+        by <RouteSummary legs={trip.legs} />.
+      </>
+    ) : (
+      ', your estimate.'
+    )}
+  </>
+)
+
 function Stop({
   item,
   data,
@@ -83,9 +98,14 @@ function Stop({
     <li>
       {arriving && arriving.minutes !== 0 && (
         <Track>
-          {arriving.leave_by && arriving.minutes !== null
-            ? `Leave ${placeName(arriving.from_location)} by ${clock(arriving.leave_by)}. ${duration(arriving.minutes)}, your estimate.`
-            : `Travel time from ${placeName(arriving.from_location)} is not set.`}
+          {arriving.leave_by && arriving.minutes !== null ? (
+            <>
+              Leave {placeName(arriving.from_location)} by {clock(arriving.leave_by)}.{' '}
+              <HowLong trip={arriving} />
+            </>
+          ) : (
+            `Travel time from ${placeName(arriving.from_location)} is not set.`
+          )}
         </Track>
       )}
       <button
@@ -122,7 +142,7 @@ function Stop({
       </button>
       {goingHome?.arrive && item.firm && (
         <Track>
-          Home by {clock(goingHome.arrive)}. {duration(goingHome.minutes ?? 0)}, your estimate.
+          Home by {clock(goingHome.arrive)}. <HowLong trip={goingHome} />
         </Track>
       )}
     </li>

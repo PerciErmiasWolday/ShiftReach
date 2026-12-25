@@ -16,6 +16,10 @@ from app.errors import AppError
 DATA_DIR = Path(os.environ.get("SHIFTREACH_DATA_DIR", Path(__file__).parents[2] / "data"))
 
 
+# Raise this when SCHEMA changes, so that an older file asks to be re-imported.
+SCHEMA_VERSION = 2
+
+
 def active_db_path() -> Path:
     return DATA_DIR / "schedule.sqlite3"
 
@@ -96,6 +100,31 @@ CREATE TABLE stop_times (
     drop_off_type INTEGER NOT NULL,
     PRIMARY KEY (trip_key, stop_sequence)
 ) WITHOUT ROWID;
+
+-- The same timetable again, packed for searches with transfers. Those need a whole day in memory,
+-- and reading one blob per trip is far quicker than reading a row per stop.
+-- A pattern is a distinct list of stops. Blobs are 32-bit integers.
+CREATE TABLE patterns (
+    pattern_key INTEGER PRIMARY KEY,
+    route_id TEXT NOT NULL REFERENCES routes(route_id),
+    stops BLOB NOT NULL,
+    can_board BLOB NOT NULL,
+    can_alight BLOB NOT NULL
+);
+CREATE TABLE packed_trips (
+    trip_key INTEGER PRIMARY KEY REFERENCES trips(trip_key),
+    pattern_key INTEGER NOT NULL REFERENCES patterns(pattern_key),
+    arrivals BLOB NOT NULL,
+    departures BLOB NOT NULL
+);
+-- Changing between nearby stops on foot. Seconds are an estimate from straight-line distance,
+-- unless the agency gives a minimum time.
+CREATE TABLE walks (
+    from_stop INTEGER NOT NULL REFERENCES stops(stop_key),
+    to_stop INTEGER NOT NULL REFERENCES stops(stop_key),
+    seconds INTEGER NOT NULL,
+    PRIMARY KEY (from_stop, to_stop)
+) WITHOUT ROWID;
 """
 
 # Built after the bulk insert: sorting once is much cheaper than updating per row.
@@ -104,6 +133,8 @@ INDEXES = """
 CREATE INDEX idx_stop_times_departures ON stop_times (stop_key, departure_seconds);
 -- "Which platforms or kerbs make up this place?"
 CREATE INDEX idx_stops_place ON stops (place_id);
+-- "Which trips run under today's services?"
+CREATE INDEX idx_trips_service ON trips (service_id);
 """
 
 
@@ -119,4 +150,12 @@ def open_schedule(path: Path | None = None) -> sqlite3.Connection:
         )
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+        conn.close()
+        raise AppError(
+            "GTFS_FEED_UNAVAILABLE",
+            "The loaded schedule was made by an older version of ShiftRun. "
+            "Import it again with: python -m app.ingest cta",
+            status=503,
+        )
     return conn

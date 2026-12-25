@@ -5,31 +5,28 @@ Two questions, asked of occurrences sorted by start time:
   2. When they do not, is the gap long enough to close up, travel and get ready?
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
 from app.planner.calendar import Occurrence
 from app.planner.models import Plan
+from app.planner.travel import NoTrip, TravelFinder, Trip
 
 # After a gap this long we assume the user went home, so the next journey starts there.
 GOES_HOME_AFTER = timedelta(hours=8)
+# Standing at a stop for longer than this on the way home is not a real way home.
+LONGEST_WAIT = timedelta(minutes=60)
 
 ConflictType = Literal[
-    "OVERLAP", "PROTECTED_OVERLAP", "INSUFFICIENT_TRAVEL_TIME", "LIMITED_BUFFER", "UNKNOWN_TRAVEL"
+    "OVERLAP",
+    "PROTECTED_OVERLAP",
+    "INSUFFICIENT_TRAVEL_TIME",
+    "LIMITED_BUFFER",
+    "UNKNOWN_TRAVEL",
+    "NO_TRANSPORTATION",
 ]
 Severity = Literal["blocking", "warning", "unknown"]
-
-
-@dataclass(frozen=True)
-class Travel:
-    minutes: int
-    source: Literal["same_place", "your_estimate"]
-
-
-# Milestone 2 adds a second implementation of this, backed by the transit schedule.
-TravelFinder = Callable[[str, str], Travel | None]
 
 
 @dataclass(frozen=True)
@@ -38,16 +35,14 @@ class Journey:
     to_key: str | None  # None: to home
     from_location: str
     to_location: str
-    travel: Travel | None
-    leave_by: datetime | None
-    arrive: datetime | None  # only for journeys home
+    trip: Trip | None
 
 
 @dataclass(frozen=True)
 class Conflict:
     type: ConflictType
     severity: Severity
-    keys: tuple[str, str]
+    keys: tuple[str, ...]  # two commitments, or one when the problem is getting home
     summary: str
     available_minutes: int
     required_minutes: int | None
@@ -56,11 +51,15 @@ class Conflict:
     preparation_minutes: int = 0
     from_location: str | None = None
     to_location: str | None = None
+    # With a trip from the schedule: when to leave for it, and when the user is actually free.
+    leave_by: datetime | None = None
+    free_from: datetime | None = None
+    source: str | None = None
     suggestions: list[str] = field(default_factory=list)
 
     @property
     def id(self) -> str:
-        return f"{self.type}:{self.keys[0]}:{self.keys[1]}"
+        return ":".join([self.type, *self.keys])
 
     @property
     def deficit_minutes(self) -> int:
@@ -78,20 +77,11 @@ def cannot_attend(items: list[Occurrence], conflicts: list[Conflict]) -> set[str
     for c in conflicts:
         if c.severity == "blocking":
             keys = set(c.keys)
+            if len(keys) == 1:
+                doubtful |= keys - firm  # hard to get home from, but the work is still paid
+                continue
             doubtful |= keys if keys <= firm else keys - firm
     return doubtful
-
-
-def user_estimates(plan: Plan) -> TravelFinder:
-    known = {(t.from_id, t.to_id): t.minutes for t in plan.travel_times}
-
-    def find(origin: str, destination: str) -> Travel | None:
-        if origin == destination:
-            return Travel(0, "same_place")
-        minutes = known.get((origin, destination), known.get((destination, origin)))
-        return None if minutes is None else Travel(minutes, "your_estimate")
-
-    return find
 
 
 def _minutes(span: timedelta) -> int:
@@ -137,16 +127,19 @@ def spell(minutes: int) -> str:
     return " ".join([f"{hours} hr"] * (hours > 0) + [f"{rest} min"] * (rest > 0 or hours == 0))
 
 
-def longest_gap(start: datetime, end: datetime, busy: list[Occurrence]) -> timedelta:
-    """The longest free stretch between two instants. Used when an online class sits between two
-    places: the trip has to fit in one side of it. Negative when `end` comes first."""
-    if end <= start:
-        return end - start
-    best = timedelta(0)
+def free_gaps(
+    start: datetime, end: datetime, busy: list[Occurrence]
+) -> list[tuple[datetime, datetime]]:
+    """The free stretches between two instants. Used when an online class sits between two places:
+    the trip has to fit on one side of it. When `end` comes first, that one impossible gap."""
+    gaps = []
     for b in busy:
-        best = max(best, b.start - start)
+        if b.start > start:
+            gaps.append((start, b.start))
         start = max(start, b.end)
-    return max(best, end - start)
+    if end > start or not gaps:
+        gaps.append((start, end))
+    return gaps
 
 
 def check_travel(
@@ -178,97 +171,166 @@ def check_travel(
             has_next = has_next or b.firm or not a.firm
             if a.firm or not b.firm:
                 has_previous.add(b.key)
-            trip = travel(a_place, b_place)
-            closing, preparation = _minutes(a.free_from - a.end), _minutes(b.start - b.ready_by)
             between = [o for o in online if o.end > a.free_from and o.start < b.ready_by]
-            window = longest_gap(a.free_from, b.ready_by, between)
-            journeys.append(
-                Journey(
-                    a.key, b.key, a_place, b_place, trip,
-                    None if trip is None else b.ready_by - timedelta(minutes=trip.minutes), None,
-                )
-            )  # fmt: skip
-            conflicts += _judge(
-                a, b, trip, closing, preparation, _minutes(window) + closing + preparation,
-                names, plan.settings.buffer_minutes,
-            )  # fmt: skip
+            conflict, trip = _connect(a, b, between, travel, names, plan.settings.buffer_minutes)
+            journeys.append(Journey(a.key, b.key, a_place, b_place, trip))
+            conflicts += conflict
             if b.firm:
                 break
 
         if home and not has_next:
-            trip = travel(a_place, home)
-            arrive = None if trip is None else a.free_from + timedelta(minutes=trip.minutes)
-            journeys.append(Journey(a.key, None, a_place, home, trip, a.free_from, arrive))
+            way_home = travel.depart_after(a_place, home, a.free_from)
+            trip = way_home if isinstance(way_home, Trip) else None
+            journeys.append(Journey(a.key, None, a_place, home, trip))
+            wait = trip.leave - a.free_from if trip else timedelta(0)
+            if way_home is NoTrip.NO_SERVICE or wait > LONGEST_WAIT:
+                conflicts.append(
+                    Conflict(
+                        type="NO_TRANSPORTATION",
+                        severity="blocking",
+                        keys=(a.key,),
+                        summary=f"After {a.title}, the next way home means waiting "
+                        f"{spell(_minutes(wait))}."
+                        if trip
+                        else f"No bus or train takes you home after {a.title}.",
+                        available_minutes=0,
+                        required_minutes=None,
+                        from_location=a_place,
+                        to_location=home,
+                        source="schedule",
+                        suggestions=[f"Leave {a.title} earlier, or arrange another way home."],
+                    )
+                )
 
     if home:
         for b in placed:
             if b.key not in has_previous:
                 b_place = b.commitment.location_id or ""
-                trip = travel(home, b_place)
-                leave = None if trip is None else b.ready_by - timedelta(minutes=trip.minutes)
-                journeys.append(Journey(None, b.key, home, b_place, trip, leave, None))
+                outward = travel.arrive_by(home, b_place, b.ready_by)
+                trip = outward if isinstance(outward, Trip) else None
+                journeys.append(Journey(None, b.key, home, b_place, trip))
+                if outward is NoTrip.NO_SERVICE:
+                    conflicts.append(
+                        Conflict(
+                            type="NO_TRANSPORTATION",
+                            severity="blocking",
+                            keys=(b.key,),
+                            summary=f"No bus or train gets you to {b.title} on time.",
+                            available_minutes=0,
+                            required_minutes=None,
+                            from_location=home,
+                            to_location=b_place,
+                            source="schedule",
+                            suggestions=[f"Start {b.title} later, or arrange another way there."],
+                        )
+                    )
     return conflicts, journeys
 
 
-def _judge(
+def _connect(
     a: Occurrence,
     b: Occurrence,
-    trip: Travel | None,
-    closing: int,
-    preparation: int,
-    available: int,
+    between: list[Occurrence],
+    travel: TravelFinder,
     names: dict[str, str],
     buffer: int,
-) -> list[Conflict]:
-    a_place, b_place = a.commitment.location_id or "", b.commitment.location_id or ""
+) -> tuple[list[Conflict], Trip | None]:
+    """The trip from one commitment to the next, and what is wrong with it, if anything.
 
-    def conflict(
-        type_: ConflictType, severity: Severity, summary: str, suggestions: list[str]
-    ) -> list[Conflict]:
+    Ask one question of each free gap: what is the latest you could leave and still be on time?
+    Compare that with when you are free. The difference is exactly how much time you have to spare,
+    or how much earlier you would need to get away.
+    """
+    a_place, b_place = a.commitment.location_id or "", b.commitment.location_id or ""
+    closing, preparation = _minutes(a.free_from - a.end), _minutes(b.start - b.ready_by)
+    options: list[tuple[int, datetime, datetime, Trip]] = []
+    reason = NoTrip.UNKNOWN
+    for start, end in free_gaps(a.free_from, b.ready_by, between):
+        answer = travel.arrive_by(a_place, b_place, end)
+        if isinstance(answer, Trip):
+            options.append((_minutes(answer.leave - start), start, end, answer))
+        else:
+            reason = answer
+    optional = next((o for o in (b, a) if not o.firm), None)
+    turn_down = [f"Turn down the optional {optional.title} shift."] if optional else []
+
+    if not options:
+        no_service = reason is NoTrip.NO_SERVICE
+        if no_service:
+            summary = f"No bus or train gets you from {a.title} to {b.title} in time."
+        elif reason is NoTrip.OUTSIDE_DATES:
+            summary = (
+                f"The transit schedule does not cover this date. How long does {names[a_place]} "
+                f"to {names[b_place]} take?"
+            )
+        else:
+            summary = (
+                f"How long does {names[a_place]} to {names[b_place]} take? Without it, "
+                f"{a.title} to {b.title} is not checked."
+            )
         return [
             Conflict(
-                type=type_,
-                severity=severity,
+                type="NO_TRANSPORTATION" if no_service else "UNKNOWN_TRAVEL",
+                severity="blocking" if no_service else "unknown",
                 keys=(a.key, b.key),
                 summary=summary,
-                available_minutes=available,
-                required_minutes=None if trip is None else closing + trip.minutes + preparation,
+                available_minutes=_minutes(b.start - a.end),
+                required_minutes=None,
                 closing_minutes=closing,
-                travel_minutes=trip.minutes if trip else None,
                 preparation_minutes=preparation,
                 from_location=a_place,
                 to_location=b_place,
-                suggestions=suggestions,
+                source="schedule" if no_service else None,
+                suggestions=turn_down
+                or (["Change one of them, or arrange another way there."] if no_service else []),
             )
-        ]
+        ], None
 
-    if trip is None:
-        return conflict(
-            "UNKNOWN_TRAVEL",
-            "unknown",
-            f"How long does {names[a_place]} to {names[b_place]} take? Without it, "
-            f"{a.title} to {b.title} is not checked.",
-            [],
+    spare, start, end, trip = max(options, key=lambda option: option[0])
+    available = _minutes(end - start) + closing + preparation
+
+    def conflict(
+        type_: ConflictType, severity: Severity, summary: str, suggestions: list[str]
+    ) -> Conflict:
+        return Conflict(
+            type=type_,
+            severity=severity,
+            keys=(a.key, b.key),
+            summary=summary,
+            available_minutes=available,
+            required_minutes=available - spare,
+            closing_minutes=closing,
+            travel_minutes=trip.minutes,
+            preparation_minutes=preparation,
+            from_location=a_place,
+            to_location=b_place,
+            leave_by=trip.leave,
+            free_from=start,
+            source=trip.source,
+            suggestions=suggestions,
         )
-    spare = available - (closing + trip.minutes + preparation)
+
     if spare < 0:
         short = spell(-spare)
-        optional = next((o for o in (b, a) if not o.firm), None)
-        return conflict(
-            "INSUFFICIENT_TRAVEL_TIME",
-            "blocking",
-            f"Not enough time to get from {a.title} to {b.title}: {short} short.",
-            [f"Turn down the optional {optional.title} shift."]
-            if optional
-            else [f"Leave {a.title} {short} earlier.", f"Start {b.title} {short} later."],
-        )
+        # A later start only helps by whole trips when a timetable is involved.
+        later = [f"Start {b.title} {short} later."] if trip.source != "schedule" else []
+        return [
+            conflict(
+                "INSUFFICIENT_TRAVEL_TIME",
+                "blocking",
+                f"Not enough time to get from {a.title} to {b.title}: {short} short.",
+                turn_down or [f"Leave {a.title} {short} earlier.", *later],
+            )
+        ], trip
     # Staying in one building, a short gap is just a short gap.
     if spare < buffer and trip.source != "same_place":
-        return conflict(
-            "LIMITED_BUFFER",
-            "warning",
-            f"{a.title} to {b.title} is tight: {spell(spare)} to spare. "
-            f"You asked for at least {spell(buffer)}.",
-            [f"Leave {a.title} on time, or find a faster way there."],
-        )
-    return []
+        return [
+            conflict(
+                "LIMITED_BUFFER",
+                "warning",
+                f"{a.title} to {b.title} is tight: {spell(spare)} to spare. "
+                f"You asked for at least {spell(buffer)}.",
+                [f"Leave {a.title} on time, or find a faster way there."],
+            )
+        ], trip
+    return [], trip

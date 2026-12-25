@@ -38,7 +38,12 @@ export function SchedulePage({ week }: { week: Week }) {
         </button>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <WeekNav {...week} />
+        <div className="flex flex-wrap items-center">
+          <WeekNav {...week} />
+          <span role="status" className="px-2 text-soft">
+            {analysis.isFetching && data ? 'Updating…' : ''}
+          </span>
+        </div>
         <div className="flex gap-0.5" role="group" aria-label="View">
           {(['week', 'list'] as const).map((v) => (
             <button
@@ -59,6 +64,7 @@ export function SchedulePage({ week }: { week: Week }) {
           <AnalysisProblem error={analysis.error} />
         </div>
       )}
+      {analysis.isPending && <p className="mt-6 text-lg">Working out your week…</p>}
       {data && (
         <>
           <dl className="mt-5 flex flex-wrap items-end gap-x-9 gap-y-3 border-t-4 border-ink pt-3">

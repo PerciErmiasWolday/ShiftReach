@@ -25,8 +25,23 @@ class Place:
 
 
 @dataclass(frozen=True)
+class Leg:
+    """One ride, or one walk between stops (route is None)."""
+
+    departure: datetime
+    arrival: datetime
+    from_stop: str
+    to_stop: str
+    route: dict[str, str] | None = None
+    headsign: str = ""
+
+
+@dataclass(frozen=True)
 class Ride:
-    """One vehicle, boarded once. Times are UTC instants."""
+    """A way to the destination that leaves at a fixed time. Times are UTC instants.
+
+    `legs` is filled in only when there is a change on the way.
+    """
 
     trip_id: str
     service_date: date
@@ -36,6 +51,7 @@ class Ride:
     to_stop: str
     headsign: str
     route: dict[str, str]
+    legs: tuple[Leg, ...] = ()
 
 
 def _place(row: sqlite3.Row) -> Place:

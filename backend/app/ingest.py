@@ -17,10 +17,12 @@ import sys
 import tempfile
 import time
 import zipfile
+from array import array
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from datetime import UTC, date, datetime
-from itertools import islice
+from itertools import groupby, islice
+from operator import itemgetter
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -35,6 +37,11 @@ MAX_ZIP_BYTES = 500_000_000
 MAX_UNCOMPRESSED_BYTES = 4_000_000_000
 BATCH = 50_000
 SAME_PLACE_METRES = 300
+WALK_METRES = 400  # how far apart two stops can be and still count as a change on foot
+# Streets are not straight lines, so walk 1.3 times the distance, at an unhurried 1.2 m/s.
+WALK_SECONDS_PER_METRE = 1.3 / 1.2
+# Feeds often give every platform in a station the same coordinates. Stairs still take time.
+PLATFORM_CHANGE_SECONDS = 120
 
 REQUIRED = {
     "agency.txt": {"agency_name", "agency_timezone"},
@@ -60,6 +67,7 @@ def import_feed(zip_path: Path, source_url: str, *, synthetic: bool, target: Pat
             # Safe to switch off crash protection: a half-written staging file is thrown away.
             conn.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;")
             conn.executescript(db.SCHEMA)
+            conn.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION}")
             with zipfile.ZipFile(zip_path) as archive:
                 _load(conn, archive, zip_path, source_url, synthetic)
             conn.commit()
@@ -115,6 +123,8 @@ def _load(
     trip_keys = _load_trips(conn, archive, services)
     _load_stop_times(conn, archive, stop_keys, trip_keys)
     conn.executescript(db.INDEXES)
+    _pack_timetable(conn)
+    _load_walks(conn, archive, stop_keys)
     _describe_places(conn)
 
     valid_from, valid_until = conn.execute(
@@ -312,6 +322,84 @@ def _load_stop_times(
 
     for batch in _batches(rows()):
         conn.executemany("INSERT INTO stop_times VALUES (?, ?, ?, ?, ?, ?, ?)", batch)
+
+
+def _pack_timetable(conn: sqlite3.Connection) -> None:
+    """Group trips by the exact list of stops they make, and store their times as blobs."""
+    route_of = dict(conn.execute("SELECT trip_key, route_id FROM trips"))
+    patterns: dict[tuple[str, bytes, bytes, bytes], int] = {}
+    # Stops without a published time are left out: we cannot say when anyone would board there.
+    calls = conn.execute(
+        """SELECT trip_key, stop_key, coalesce(arrival_seconds, departure_seconds),
+                  coalesce(departure_seconds, arrival_seconds),
+                  pickup_type NOT IN (1, 2), drop_off_type NOT IN (1, 2)
+           FROM stop_times
+           WHERE arrival_seconds IS NOT NULL OR departure_seconds IS NOT NULL
+           ORDER BY trip_key, stop_sequence"""
+    )
+
+    def packed() -> Iterator[tuple[int, int, bytes, bytes]]:
+        for trip_key, rows in groupby(calls, key=itemgetter(0)):
+            _, stops, arrivals, departures, board, alight = zip(*rows, strict=True)
+            signature = (
+                route_of[trip_key],
+                array("i", stops).tobytes(),
+                bytes(board),
+                bytes(alight),
+            )
+            pattern = patterns.setdefault(signature, len(patterns) + 1)
+            yield (
+                trip_key,
+                pattern,
+                array("i", arrivals).tobytes(),
+                array("i", departures).tobytes(),
+            )
+
+    trips = list(packed())
+    conn.executemany(
+        "INSERT INTO patterns VALUES (?, ?, ?, ?, ?)",
+        ((key, *signature) for signature, key in patterns.items()),
+    )
+    conn.executemany("INSERT INTO packed_trips VALUES (?, ?, ?, ?)", trips)
+
+
+def _load_walks(
+    conn: sqlite3.Connection, archive: zipfile.ZipFile, stop_keys: dict[str, int]
+) -> None:
+    """Which stops can you change between on foot, and how long does it take?
+
+    Comparing all 11,000 stops with each other would be 60 million distances. Instead drop them
+    into a grid of squares one walk wide, and compare each only with its own and adjoining squares.
+    """
+    stops = conn.execute("SELECT stop_key, latitude, longitude, place_id FROM stops").fetchall()
+    walks: dict[tuple[int, int], int] = {}
+    lat_step = WALK_METRES / 111_000
+    grid: dict[tuple[int, int], list[tuple[int, float, float, str]]] = defaultdict(list)
+    for key, lat, lon, place in stops:
+        lon_step = lat_step / max(0.2, math.cos(math.radians(round(lat))))
+        cell = (math.floor(lat / lat_step), math.floor(lon / lon_step))
+        for row in range(cell[0] - 1, cell[0] + 2):
+            for column in range(cell[1] - 1, cell[1] + 2):
+                for other, lat2, lon2, place2 in grid.get((row, column), []):
+                    metres = metres_between(lat, lon, lat2, lon2)
+                    if metres <= WALK_METRES:
+                        seconds = math.ceil(metres * WALK_SECONDS_PER_METRE)
+                        if place == place2 and place.startswith("station:"):
+                            seconds = max(seconds, PLATFORM_CHANGE_SECONDS)
+                        walks[key, other] = walks[other, key] = seconds
+        grid[cell].append((key, lat, lon, place))
+
+    # The agency's own rules win. Type 2 gives a minimum time; type 3 forbids the change.
+    for r in _rows(archive, "transfers.txt"):
+        pair = (stop_keys.get(r["from_stop_id"]), stop_keys.get(r["to_stop_id"]))
+        a, b = pair
+        if a is None or b is None or a == b:
+            continue  # rules between whole stations or one stop are not used yet
+        if r.get("transfer_type") == "3":
+            walks.pop((a, b), None)
+        elif r.get("transfer_type") == "2" and r.get("min_transfer_time"):
+            walks[a, b] = int(r["min_transfer_time"])
+    conn.executemany("INSERT INTO walks VALUES (?, ?, ?)", ((*k, s) for k, s in walks.items()))
 
 
 def _batches[T](items: Iterable[T]) -> Iterator[list[T]]:

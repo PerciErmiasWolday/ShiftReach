@@ -45,10 +45,16 @@ class Employer(BaseModel):
 class Location(BaseModel):
     id: Id
     name: Name
+    # The transit stop to use for this place, and the walk between the two.
+    place_id: str | None = Field(None, max_length=80)
+    walk_minutes: int = Field(5, ge=0, le=60)
 
 
 class TravelTime(BaseModel):
-    """The user's own estimate. It counts in both directions unless the reverse is also given."""
+    """The user's own estimate, used instead of the transit schedule.
+
+    It counts in both directions unless the reverse is also given.
+    """
 
     from_id: Id
     to_id: Id
@@ -98,6 +104,7 @@ class Settings(BaseModel):
     home_location_id: Id | None = None
     # Being less early than this is worth a warning.
     buffer_minutes: Minutes = 10
+    max_transfers: int = Field(2, ge=0, le=3)
 
     @field_validator("timezone")
     @classmethod

@@ -16,8 +16,15 @@ flowchart LR
   LS[(Browser storage)] <--> UI
   API --> PL[planner: calendar, conflicts, earnings]
   API --> RH[ride_home.py: delays, limits, status]
+  PL --> TR[planner/travel.py: your estimate, else the schedule]
+  TR --> J[journeys.py: trips with changes]
+  API --> J
+  RH --> J
   RH --> RT[routing.py: service days, direct rides]
+  J --> R[raptor.py: the search]
+  J --> TT[timetable.py: services in memory]
   RT --> DB[(schedule.sqlite3)]
+  TT --> DB
   CTA[CTA GTFS zip] --> IN[ingest.py: validate and load] --> ST[(staging file)] -->|atomic rename| DB
 ```
 
@@ -26,10 +33,14 @@ flowchart LR
 | `gtfs_time.py` | Service-day seconds ↔ real instants | the database |
 | `ingest.py` | Turn an untrusted zip into a checked database | requests |
 | `routing.py` | Which vehicles go from A to B in a time window? | shifts, HTTP |
+| `raptor.py` | Earliest arrival for each number of rides, on plain integers | dates, SQL, shifts |
+| `timetable.py` | Load each service once, forwards and mirrored | searching |
+| `journeys.py` | Leave-at and arrive-by searches on real dates; legs people can follow | shifts, HTTP |
 | `ride_home.py` | Closing, walking, waiting, overtime, classification | HTTP |
 | `planner/calendar.py` | Repeating commitments → dated occurrences | pay, travel |
 | `planner/earnings.py` | All money arithmetic | travel, HTTP |
 | `planner/conflicts.py` | Overlaps, and gaps too short to travel | where travel times come from |
+| `planner/travel.py` | How long between two of the user's places? | clashes, pay |
 | `planner/api.py` | One stateless endpoint over the three above | storage |
 | `main.py` | Validate input, shape output | transit rules |
 | `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
@@ -62,6 +73,24 @@ the plan to `POST /api/v1/schedule/analyze`, which answers and forgets it.
   typeface drawn for Chicago) with Libre Franklin, flat lake blue, lamp yellow and ink, and
   transit-map lines and station markers. Red is reserved for the last ride and errors.
 
+## Decisions in milestone 2
+
+- **RAPTOR instead of the brief's Connection Scan.** In a three-hour window, CTA has about 200,000
+  connections but only 864 stop patterns. RAPTOR walks patterns, and its rounds *are* the number of
+  rides, which is what "at most two changes" means.
+- **One search, run on a mirrored timetable, answers "arrive by".** There is no second algorithm to
+  keep correct.
+- **Timetables are cached per service, not per date.** The first version cached each date's full set
+  of services. Weekdays share one service of 18,757 trips but differ in tiny ones, so the cache kept
+  reloading the same trips. Analysing a new week fell from 5.7 s to 0.3 s, with identical output.
+- **Direct rides stay first on the ride-home page.** Journeys with changes fill gaps only, so
+  answers from before milestone 2 did not change.
+- **Schema version.** A database from an older version is refused with "Import it again".
+
+Measured on a laptop with the full CTA feed: loading everything 2.8 s (in the background at startup),
+a new week 0.3 s, the same week again a few milliseconds, one trip search about 0.3 s including the
+page, an evening of rides home with changes about 2.3 s, memory about 290 MB.
+
 ## Database
 
 ```mermaid
@@ -81,6 +110,8 @@ erDiagram
 |---|---|
 | `stop_times` primary key `(trip_key, stop_sequence)` | What comes later on this trip? |
 | `idx_stop_times_departures (stop_key, departure_seconds)` | What leaves here between these times? |
+| `patterns`, `packed_trips` | Each trip's times as one block of integers, for fast loading |
+| `walks` | Which stops are within 400 m on foot? |
 | `idx_stops_place (place_id)` | Which platforms make up this place? |
 
 ## API
@@ -90,6 +121,7 @@ erDiagram
 | `GET /api/v1/health`, `/data/status` | Loaded feed, coverage, freshness |
 | `GET /api/v1/stops/search?q=` | Stop autocomplete |
 | `GET /api/v1/example` | A sample question for the loaded feed |
+| `POST /api/v1/journeys/search` | Trips between two stops, leaving at or arriving by a time |
 | `POST /api/v1/schedule/analyze` | Items, journeys, clashes and pay for 1 to 42 days of a plan |
 | `POST /api/v1/shifts/ride-home` | The full answer, including every delay from 0 to 240 minutes |
 
@@ -102,7 +134,7 @@ Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404)
 |---|---|
 | 0. Preserve the first version | Done: tag `v0.1.0` |
 | 1. Jobs, week calendar, pay, clashes with your own travel times | Done |
-| 2. Transfers, arrive-by search, schedule-based travel between commitments | Next |
+| 2. Transfers, arrive-by search, schedule-based travel between commitments | Done |
 | 3. Calendar import: `.ics` files, then Google Calendar (which also brings WhenToWork) | Google needs an OAuth client that only the project owner can create |
 | 4. Months, pay periods, transport costs, income goals, actual hours | Extends `earnings.py` |
 | 5. Choosing between optional shifts, what-if scenarios | Uses the checks in `conflicts.py` as its compatibility rule |
@@ -116,7 +148,8 @@ How each requested feature stands against the code:
 | Direct rides, overtime simulation, holidays, clock changes | Already implemented |
 | Employers, roles, dated rates, overrides, week view, overlap and travel checks | Implemented in milestone 1 |
 | Limits on weekly hours and rest, monthly view, several workplaces per employer | Requires extension |
-| Transfers, latest departure, accessibility data (`transfers.txt`, `pathways.txt` are not imported yet) | Requires a new module |
+| Transfers, latest departure, travel-aware clashes | Implemented in milestone 2 |
+| Step-free journeys (the feed has the data; it is not imported yet) | Requires extension |
 | `.ics` import, optimizer, income goals, pay reconciliation | Requires a new module |
 | Google Calendar, WhenToWork, Metra, Pace, walking routes, live data | Requires an external integration |
 | Where the car is parked in mixed trips, rideshare prices | Requires future research |
@@ -131,4 +164,4 @@ How each requested feature stands against the code:
 | A schedule taken as a guarantee | Stated beside every result |
 | Optional shifts mistaken for income | Separate totals everywhere; ones that clash are left out |
 | Browser storage cleared or unreadable | Backup file; unreadable data is set aside, never overwritten |
-| Host needs a 255 MB database file | Decide when choosing hosting |
+| Host needs a 360 MB database file and 300 MB of memory | Decide when choosing hosting |

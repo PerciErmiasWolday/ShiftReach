@@ -61,3 +61,6 @@ export function minuteLabel(minute: number) {
   const rest = minute % 60
   return `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, '0')}` : ''} ${hour < 12 ? 'AM' : 'PM'}`
 }
+
+export const minutesBetween = (start: string, end: string) =>
+  Math.round((Date.parse(end) - Date.parse(start)) / 60_000)

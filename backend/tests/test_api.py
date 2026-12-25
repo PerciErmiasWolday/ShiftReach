@@ -1,12 +1,14 @@
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
-from app.main import app
-from app.synthetic import HOME, WORK
+from app import db, timetable
+from app.main import app, load_timetables
+from app.synthetic import HILLTOP, HOME, WORK
 
 
 @pytest.fixture
@@ -68,3 +70,53 @@ def test_missing_schedule_is_503(
     monkeypatch.setattr(db, "DATA_DIR", tmp_path)
     reply = client.get("/api/v1/health")
     assert (reply.status_code, reply.json()["code"]) == (503, "GTFS_FEED_UNAVAILABLE")
+
+
+def test_schedule_from_an_older_version_asks_for_a_new_import(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sqlite3.connect(tmp_path / "schedule.sqlite3").executescript("CREATE TABLE feed (x);")
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    reply = client.get("/api/v1/health")
+    assert reply.status_code == 503 and "Import it again" in reply.json()["message"]
+
+
+def test_ride_home_with_a_change(client: TestClient) -> None:
+    body = BODY | {"home_place_id": HILLTOP, "shift_end": "22:00"}
+    # Without permission to change, the original answer stands.
+    assert client.post("/api/v1/shifts/ride-home", json=body).json()["status"] == (
+        "UNSUPPORTED_ROUTING"
+    )
+    data = client.post("/api/v1/shifts/ride-home", json=body | {"max_transfers": 2}).json()
+    ride = data["rides"][data["scenarios"][0]["ride"]]
+    # At the stop 22:15. Train 22:30, bus 22:55, there 23:10, home 23:15 (UTC is +6h).
+    assert (ride["departure"], ride["home_at"]) == ("2027-01-05T04:30:00Z", "2027-01-05T05:15:00Z")
+    assert [leg["route"]["label"] for leg in ride["legs"]] == ["Demo Line", "30"]
+    # The last one leaves at 23:10: 23:10 - 2 - 5 - 22:10 = 53 minutes.
+    assert data["max_delay_minutes"] == 53
+
+
+def test_transfers_do_not_change_a_direct_evening(client: TestClient) -> None:
+    direct = client.post("/api/v1/shifts/ride-home", json=BODY).json()
+    allowed = client.post("/api/v1/shifts/ride-home", json=BODY | {"max_transfers": 2}).json()
+    assert allowed["scenarios"] == direct["scenarios"]
+
+
+def test_journey_search(client: TestClient) -> None:
+    body = {"from_place_id": WORK, "to_place_id": HILLTOP, "date": "2027-01-04", "time": "23:50",
+            "arrive_by": True}  # fmt: skip
+    (journey,) = client.post("/api/v1/journeys/search", json=body).json()["journeys"]
+    assert (journey["departure"], journey["transfers"]) == ("2027-01-05T05:10:00Z", 1)
+    reply = client.post("/api/v1/journeys/search", json=body | {"date": "2031-01-01"})
+    assert (reply.status_code, reply.json()["code"]) == (400, "OUTSIDE_DATA_COVERAGE")
+
+
+def test_timetables_are_loaded_before_the_first_question(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    load_timetables()
+    with closing(db.open_schedule()) as conn:
+        services = {r[0] for r in conn.execute("SELECT DISTINCT service_id FROM trips")}
+        assert {(timetable.feed_id(conn), s) for s in services} <= timetable._services.keys()
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    load_timetables()  # no schedule yet is not an error

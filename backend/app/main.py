@@ -1,8 +1,10 @@
 """HTTP layer. Validates input, calls the engine, shapes the reply. No transit logic here."""
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, closing, suppress
 from datetime import date, datetime, time, timedelta
+from threading import Thread
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -14,11 +16,32 @@ from pydantic import BaseModel, Field
 from app import synthetic
 from app.db import open_schedule
 from app.errors import AppError
+from app.gtfs_time import local_instant
+from app.journeys import Router
 from app.planner.api import router as planner_router
-from app.ride_home import MAX_DELAY, Analysis, Limits, analyze
-from app.routing import Place, Ride, search_places
+from app.ride_home import MAX_DELAY, Analysis, Limits, analyze, legs_of
+from app.routing import Place, Ride, get_place, search_places
+from app.schemas import LegOut, RouteOut
+from app.timetable import warm_up
 
-app = FastAPI(title="ShiftRun API", version="0.2.0")
+# Named so that a field called "date" does not hide the type.
+Date = date
+
+
+def load_timetables() -> None:
+    # Without a schedule there is nothing to load; requests explain that themselves.
+    with suppress(AppError), closing(open_schedule()) as conn:
+        warm_up(conn)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Load timetables in the background, so the server answers at once and is soon fast."""
+    Thread(target=load_timetables, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="ShiftRun API", version="0.2.0", lifespan=lifespan)
 app.include_router(planner_router)
 
 
@@ -47,14 +70,6 @@ def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
     return JSONResponse(
         {"code": "INVALID_REQUEST", "message": "Some answers need fixing.", "fields": fields}, 422
     )
-
-
-class RouteOut(BaseModel):
-    label: str
-    name: str
-    mode: Literal["bus", "train"]
-    color: str
-    text_color: str
 
 
 class PlaceOut(BaseModel):
@@ -91,6 +106,7 @@ class RideHomeIn(BaseModel):
     boarding_buffer_minutes: int = Field(2, ge=0, le=30)
     max_wait_minutes: int = Field(45, ge=1, le=180)
     max_commute_minutes: int = Field(90, ge=5, le=300)
+    max_transfers: int = Field(0, ge=0, le=3)
 
 
 class RideOut(BaseModel):
@@ -101,6 +117,7 @@ class RideOut(BaseModel):
     to_stop: str
     headsign: str
     route: RouteOut
+    legs: list[LegOut]
 
 
 class ScenarioOut(BaseModel):
@@ -189,6 +206,60 @@ def example(conn: Schedule) -> RideHomeIn:
 CTA_EXAMPLE = ("station:41400", "station:40930")  # Roosevelt -> Midway
 
 
+class JourneySearchIn(BaseModel):
+    from_place_id: str = Field(max_length=80)
+    to_place_id: str = Field(max_length=80)
+    date: Date
+    time: time
+    arrive_by: bool = False  # otherwise the time is when to leave
+    max_transfers: int = Field(2, ge=0, le=3)
+
+
+class JourneyOut(BaseModel):
+    departure: datetime
+    arrival: datetime
+    transfers: int
+    legs: list[LegOut]
+
+
+class JourneySearchOut(BaseModel):
+    origin: PlaceOut
+    destination: PlaceOut
+    journeys: list[JourneyOut]  # fewest changes first
+
+
+@app.post("/api/v1/journeys/search")
+def journey_search(conn: Schedule, body: JourneySearchIn) -> JourneySearchOut:
+    if body.from_place_id == body.to_place_id:
+        raise AppError("INVALID_LOCATION", "Those are the same stop. Choose two stops.")
+    origin, destination = get_place(conn, body.from_place_id), get_place(conn, body.to_place_id)
+    feed = feed_out(conn)
+    if not feed.valid_from <= body.date <= feed.valid_until:
+        raise AppError(
+            "OUTSIDE_DATA_COVERAGE",
+            f"The loaded schedule covers {feed.valid_from} to {feed.valid_until}.",
+        )
+    try:
+        when = local_instant(body.date, body.time.replace(tzinfo=None), ZoneInfo(feed.timezone))
+    except ValueError as error:
+        raise AppError("INVALID_TIME", str(error)) from error
+    router = Router(conn, body.max_transfers)
+    search = router.arrive_by if body.arrive_by else router.depart_after
+    return JourneySearchOut(
+        origin=place_out(origin),
+        destination=place_out(destination),
+        journeys=[
+            JourneyOut(
+                departure=j.departure,
+                arrival=j.arrival,
+                transfers=max(0, j.rides - 1),
+                legs=[LegOut.model_validate(leg, from_attributes=True) for leg in j.legs],
+            )
+            for j in search(origin.place_id, destination.place_id, when)
+        ],
+    )
+
+
 @app.post("/api/v1/shifts/ride-home")
 def ride_home(conn: Schedule, body: RideHomeIn) -> RideHomeOut:
     analysis = analyze(
@@ -205,6 +276,7 @@ def ride_home(conn: Schedule, body: RideHomeIn) -> RideHomeOut:
             max_wait_minutes=body.max_wait_minutes,
             max_commute_minutes=body.max_commute_minutes,
         ),
+        body.max_transfers,
     )
     return shape(analysis, feed_out(conn))
 
@@ -228,7 +300,8 @@ def shape(a: Analysis, feed: FeedOut) -> RideHomeOut:
             from_stop=r.from_stop,
             to_stop=r.to_stop,
             headsign=r.headsign,
-            route=RouteOut(**r.route),
+            route=RouteOut.model_validate(r.route),
+            legs=[LegOut.model_validate(leg, from_attributes=True) for leg in legs_of(r)],
         )
 
     scenarios = []

@@ -13,9 +13,10 @@ rides home against the official Chicago Transit Authority schedule.
 - **Schedule**: shifts, classes and appointments in one week, including repeating and overnight ones.
 - **Jobs**: several employers, roles, and hourly rates that can change from a date.
 - **Earnings**: projected pay before tax by day, week and job. Optional shifts are kept separate.
-- **Clashes**: overlaps, and gaps too short to close up, travel and get ready. Travel times are your
-  own estimates for now.
-- **Commute**: for one shift, the last direct CTA ride home and how late you can leave.
+- **Clashes**: overlaps, and gaps too short to close up, travel and get ready. Travel comes from the
+  CTA schedule once you pick a stop for each place, or from your own estimate.
+- **Commute**: for one shift, the last CTA ride home and how late you can leave. Or plan any trip,
+  leaving at or arriving by a time, with up to three changes.
 
 Your schedule is saved in your browser. The server works out the answers and keeps nothing.
 
@@ -28,7 +29,7 @@ Needs Python 3.12+ and Node 22+.
 cd backend
 python3.12 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
-.venv/bin/python -m app.ingest cta      # downloads ~100 MB, builds a ~255 MB database, about a minute
+.venv/bin/python -m app.ingest cta      # downloads ~100 MB, builds a ~360 MB database, about a minute
 .venv/bin/uvicorn app.main:app --port 8000 --no-access-log
 
 # 2. Frontend, in a second terminal
@@ -61,8 +62,11 @@ See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
 - **Pay is before tax.** Overtime rules are not applied.
 - **One browser.** There is no sync between devices. Settings has a backup and restore.
 - **Scheduled, not live.** Delays and cancellations are invisible to it.
-- **Direct rides only.** Trips needing a transfer are reported as "not checked", never as "impossible".
-- Walking times are whatever you enter.
+- **Walks between stops are straight-line estimates**, up to 400 m. A river in the way makes one too short.
+- **No step-free filter yet**, so do not rely on it for wheelchair access.
+- A bus that turns into another route at the end of the line counts as a change.
+- Your own travel estimate always replaces the schedule for that pair of places.
+- The server needs about 300 MB of memory for the full CTA schedule.
 - Results stop at the end of the published schedule.
 - A scheduled ride says nothing about how safe a stop or a walk is.
 

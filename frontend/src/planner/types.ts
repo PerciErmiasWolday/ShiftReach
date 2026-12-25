@@ -1,5 +1,7 @@
 /** Types mirror app/planner/models.py (what we send) and app/planner/api.py (what comes back). */
 
+import type { Leg } from '../api'
+
 export type Kind = 'shift' | 'class' | 'exam' | 'appointment' | 'study' | 'personal'
 export type Status = 'confirmed' | 'optional' | 'requested'
 
@@ -26,6 +28,10 @@ export interface Employer {
 export interface Location {
   id: string
   name: string
+  /** The transit stop used for this place. The name is kept so it can be shown offline. */
+  place_id: string | null
+  stop_name: string | null
+  walk_minutes: number
 }
 export interface TravelTime {
   from_id: string
@@ -59,6 +65,7 @@ export interface Plan {
     currency: string
     home_location_id: string | null
     buffer_minutes: number
+    max_transfers: number
   }
   employers: Employer[]
   locations: Location[]
@@ -88,6 +95,7 @@ export interface Journey {
   source: string | null
   leave_by: string | null
   arrive: string | null
+  legs: Leg[]
 }
 export interface Conflict {
   id: string
@@ -97,8 +105,10 @@ export interface Conflict {
     | 'INSUFFICIENT_TRAVEL_TIME'
     | 'LIMITED_BUFFER'
     | 'UNKNOWN_TRAVEL'
+    | 'NO_TRANSPORTATION'
   severity: 'blocking' | 'warning' | 'unknown'
-  keys: [string, string]
+  /** Two commitments, or one when the problem is getting to or from home. */
+  keys: string[]
   summary: string
   available_minutes: number
   required_minutes: number | null
@@ -108,6 +118,9 @@ export interface Conflict {
   preparation_minutes: number
   from_location: string | null
   to_location: string | null
+  leave_by: string | null
+  free_from: string | null
+  source: 'your_estimate' | 'same_place' | 'schedule' | null
   suggestions: string[]
 }
 export interface Tally {

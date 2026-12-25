@@ -30,19 +30,25 @@ export function samplePlan(monday: string): Plan {
       currency: 'USD',
       home_location_id: 'home',
       buffer_minutes: 10,
+      max_transfers: 2,
     },
     locations: [
-      { id: 'home', name: 'Home' },
-      { id: 'campus', name: 'Campus' },
-      { id: 'library', name: 'Library' },
-      { id: 'gym', name: 'Recreation Center' },
-      { id: 'office', name: 'Downtown office' },
-      { id: 'shop', name: 'Bookstore' },
-    ],
+      // Real CTA stations, so trips without an estimate below come from the real schedule.
+      ['home', 'Home', 'station:41020', 'Logan Square', 6],
+      ['campus', 'Campus', 'station:40350', 'UIC-Halsted', 5],
+      ['library', 'Library', 'station:40350', 'UIC-Halsted', 7],
+      ['gym', 'Recreation Center', 'station:41030', 'Polk', 8],
+      ['office', 'Downtown office', 'station:40380', 'Clark/Lake', 5],
+      ['shop', 'Bookstore', 'station:41320', 'Belmont', 4],
+    ].map(
+      ([id, name, place_id, stop_name, walk_minutes]) =>
+        ({ id, name, place_id, stop_name, walk_minutes }) as Plan['locations'][0],
+    ),
     travel_times: [
-      ['home', 'campus', 35], ['home', 'library', 35], ['home', 'gym', 30], ['home', 'office', 40],
-      ['home', 'shop', 25], ['campus', 'library', 10], ['library', 'gym', 25],
-      ['campus', 'gym', 20], ['office', 'campus', 50],
+      ['campus', 'library', 10],
+      ['library', 'gym', 25],
+      ['campus', 'gym', 20],
+      ['office', 'campus', 50],
     ].map(([from_id, to_id, minutes]) => ({ from_id, to_id, minutes }) as Plan['travel_times'][0]),
     employers: [
       job('internship', 'Internship', 'coral', 'office', [['intern', 'Software Intern', '28.00']]),

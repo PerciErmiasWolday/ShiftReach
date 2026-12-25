@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getExample, getFeed, type Place, type RideHomeRequest } from '../api'
+import { CommuteTabs } from '../components/CommuteTabs'
 import { StopPicker } from '../components/StopPicker'
 import { TrainScene } from '../components/TrainScene'
 import { chicagoToday, dateLabel } from '../format'
@@ -21,6 +22,7 @@ const PREFERENCES = [
   ['walk_home_minutes', 'Walk from the stop to home', 0, 60],
   ['max_wait_minutes', 'Longest wait you would accept', 1, 180],
   ['max_commute_minutes', 'Longest trip home, door to door', 5, 300],
+  ['max_transfers', 'Most changes on the way', 0, 3],
 ] as const
 
 type Preferences = Record<(typeof PREFERENCES)[number][0], number>
@@ -31,12 +33,14 @@ const DEFAULTS: Preferences = {
   walk_home_minutes: 5,
   max_wait_minutes: 45,
   max_commute_minutes: 90,
+  max_transfers: 2,
 }
 
 export function HomePage() {
   return (
     <>
       <title>Check a ride home | ShiftRun</title>
+      <CommuteTabs />
       <section className="overflow-hidden bg-sky">
         <div className="wrap pt-8">
           <h1 className="headline text-[3.5rem] md:text-[5.5rem]">
@@ -186,9 +190,9 @@ function RideForm() {
 
       <details className="mt-4">
         <summary className="w-fit cursor-pointer py-2 font-semibold">
-          Closing time, walking and waiting
+          Closing time, walking, waiting and changes
         </summary>
-        <div className="grid gap-6 border-l-8 border-sky py-2 pl-5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-6 border-l-8 border-sky py-2 pl-5 sm:grid-cols-2 lg:grid-cols-3">
           {PREFERENCES.map(([key, label, min, max]) => (
             <label key={key} className="flex flex-col justify-between gap-1.5 text-sm">
               {label}
@@ -204,7 +208,7 @@ function RideForm() {
                     setPreferences({ ...preferences, [key]: event.target.valueAsNumber })
                   }
                 />
-                min
+                {key !== 'max_transfers' && 'min'}
               </span>
             </label>
           ))}

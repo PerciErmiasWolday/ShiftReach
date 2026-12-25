@@ -1,5 +1,8 @@
 """POST /api/v1/schedule/analyze. Stateless: the plan arrives, is analysed, and is forgotten."""
 
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -7,6 +10,8 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app.db import open_schedule
+from app.errors import AppError
 from app.planner.calendar import ONE_DAY, Occurrence, expand, split_by_day
 from app.planner.conflicts import (
     ConflictType,
@@ -14,10 +19,11 @@ from app.planner.conflicts import (
     cannot_attend,
     check_travel,
     find_overlaps,
-    user_estimates,
 )
 from app.planner.earnings import Tally, pay_for, summarize
 from app.planner.models import Plan
+from app.planner.travel import Travel
+from app.schemas import LegOut
 
 router = APIRouter(prefix="/api/v1/schedule")
 
@@ -59,13 +65,14 @@ class JourneyOut(BaseModel):
     source: str | None
     leave_by: datetime | None
     arrive: datetime | None
+    legs: list[LegOut]  # empty for estimates
 
 
 class ConflictOut(BaseModel):
     id: str
     type: ConflictType
     severity: Severity
-    keys: tuple[str, str]
+    keys: list[str]
     summary: str
     available_minutes: int
     required_minutes: int | None
@@ -75,6 +82,9 @@ class ConflictOut(BaseModel):
     preparation_minutes: int
     from_location: str | None
     to_location: str | None
+    leave_by: datetime | None
+    free_from: datetime | None
+    source: str | None
     suggestions: list[str]
 
 
@@ -110,13 +120,32 @@ class AnalysisOut(BaseModel):
     earnings: EarningsOut
 
 
+@contextmanager
+def schedule_for(plan: Plan) -> Iterator[sqlite3.Connection | None]:
+    """The transit schedule, when the plan uses it and one is loaded.
+
+    Pay and overlaps do not need it, so a missing schedule must not stop them. Trips that depend
+    on it are then reported as unknown.
+    """
+    conn = None
+    if any(p.place_id for p in plan.locations):
+        with suppress(AppError):
+            conn = open_schedule()
+    try:
+        yield conn
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 @router.post("/analyze")
 def analyze(body: AnalyzeIn) -> AnalysisOut:
     plan, tz = body.plan, ZoneInfo(body.plan.settings.timezone)
     dates = [body.start + timedelta(days=i) for i in range(body.days)]
     # A day either side: a shift can run in from yesterday, or clash with tomorrow morning.
     everything = expand(plan, dates[0] - ONE_DAY, dates[-1] + ONE_DAY)
-    travel_conflicts, journeys = check_travel(everything, plan, user_estimates(plan))
+    with schedule_for(plan) as conn:
+        travel_conflicts, journeys = check_travel(everything, plan, Travel(plan, conn))
     conflicts = find_overlaps(everything) + travel_conflicts
 
     inside = [
@@ -139,10 +168,15 @@ def analyze(body: AnalyzeIn) -> AnalysisOut:
                 to_key=j.to_key,
                 from_location=j.from_location,
                 to_location=j.to_location,
-                minutes=j.travel.minutes if j.travel else None,
-                source=j.travel.source if j.travel else None,
-                leave_by=j.leave_by,
-                arrive=j.arrive,
+                minutes=j.trip.minutes if j.trip else None,
+                source=j.trip.source if j.trip else None,
+                leave_by=j.trip.leave if j.trip else None,
+                arrive=j.trip.arrive if j.trip else None,
+                legs=[
+                    LegOut.model_validate(leg, from_attributes=True) for leg in j.trip.journey.legs
+                ]
+                if j.trip and j.trip.journey
+                else [],
             )
             for j in journeys
             if j.from_key in shown or j.to_key in shown

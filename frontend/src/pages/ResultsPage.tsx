@@ -119,8 +119,8 @@ function explain(data: RideHome, request: RideHomeRequest): string {
   if (data.status === 'UNSUPPORTED_ROUTING')
     return (
       'No single bus or train goes from your work stop to your home stop on any day in this ' +
-      'schedule. ShiftRun can only check direct rides so far, so there may well be a way home ' +
-      'with a transfer. Another stop within walking distance may also have a direct ride.'
+      'schedule. You asked for direct rides only, so there may well be a way home with a ' +
+      'change. Change your answers to allow one.'
     )
   if (data.status === 'OUTSIDE_DATA_COVERAGE')
     return (
@@ -131,7 +131,7 @@ function explain(data: RideHome, request: RideHomeRequest): string {
   const { problem } = data
   const after = () => {
     if (!problem?.next_departure || problem.next_wait_minutes === null)
-      return 'No other direct ride leaves in the following 12 hours.'
+      return 'No other ride leaves in the following 12 hours.'
     const next = clock(problem.next_departure)
     if (problem.code === 'MAXIMUM_COMMUTE_EXCEEDED')
       return `The next one leaves at ${next}, but gets you home past your ${duration(request.max_commute_minutes)} trip limit.`
@@ -147,7 +147,7 @@ function explain(data: RideHome, request: RideHomeRequest): string {
   }
   if (data.reached_horizon)
     return (
-      `Direct rides keep running all through the ${duration(data.checked_delay_minutes)} after ` +
+      `Rides keep running all through the ${duration(data.checked_delay_minutes)} after ` +
       'your shift that we checked, so staying late should not strand you.'
     )
   const last = data.last_ride === null ? undefined : data.rides[data.last_ride]
@@ -173,7 +173,11 @@ function Assumptions({ data, request }: { data: RideHome; request: RideHomeReque
           The published schedule, imported {day(data.feed.retrieved_at)}. It is not live: rides can
           run late or be cancelled.
         </li>
-        <li>Direct rides only. Routes with a transfer are not checked yet.</li>
+        <li>
+          {request.max_transfers
+            ? `Direct rides first. Where those leave a gap, trips with up to ${request.max_transfers} ${request.max_transfers === 1 ? 'change' : 'changes'} are used, with at least 2 min for each change. Walks between stops are estimates.`
+            : 'Direct rides only.'}
+        </li>
         {!data.feed.is_current && (
           <li className="font-medium text-signal">
             The loaded schedule does not cover today, so it may be out of date.

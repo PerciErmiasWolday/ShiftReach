@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { duration } from '../format'
+import { Link } from 'react-router-dom'
+import { clock, duration } from '../format'
 import { setTravel } from '../planner/edit'
 import { update, usePlanner } from '../planner/store'
 import type { Conflict } from '../planner/types'
@@ -40,6 +41,8 @@ function ConflictRow({
   tag: string
   tagClass: string
 }) {
+  const { plan } = usePlanner()
+  const from = plan.locations.find((l) => l.id === c.from_location)?.name
   const parts = [
     c.closing_minutes > 0 && `${duration(c.closing_minutes)} closing up`,
     c.travel_minutes !== null &&
@@ -52,7 +55,13 @@ function ConflictRow({
       <span className={`h-fit w-fit px-2 py-0.5 text-sm font-semibold ${tagClass}`}>{tag}</span>
       <div>
         <p className="font-semibold">{c.summary}</p>
-        {parts.length > 0 && c.required_minutes !== null && (
+        {c.source === 'schedule' && c.leave_by && c.free_from && (
+          <p className="text-[0.9375rem]">
+            To be on time by bus or train, leave {from} by {clock(c.leave_by)}. You are free at{' '}
+            {clock(c.free_from)}.
+          </p>
+        )}
+        {c.source !== 'schedule' && parts.length > 0 && c.required_minutes !== null && (
           <p className="text-[0.9375rem]">
             You need {duration(c.required_minutes)}: {parts.join(', ')}. You have{' '}
             {duration(Math.max(0, c.available_minutes))}.
@@ -92,6 +101,9 @@ function TravelQuestion({ conflict: c }: { conflict: Conflict }) {
         <button type="submit" className="btn-small">
           Save
         </button>
+        <Link to="/jobs" className="text-link">
+          Or choose transit stops
+        </Link>
       </form>
     </li>
   )

@@ -235,3 +235,13 @@ test('weeks can start on Monday or Sunday, and money keeps its cents', () => {
   expect(weekStart('2027-01-09', 'sunday')).toBe('2027-01-03')
   expect(money('1672.50')).toBe('$1,672.50')
 })
+
+test('a schedule saved before transit stops existed still opens', () => {
+  const settings = { home_location_id: null, buffer_minutes: 10 }
+  const old = { ...emptyPlan, settings, locations: [{ id: 'gym', name: 'Gym' }] }
+  const { plan } = parseSaved(JSON.stringify({ version: 1, plan: old }))
+  expect(plan.locations).toEqual([
+    { id: 'gym', name: 'Gym', place_id: null, stop_name: null, walk_minutes: 5 },
+  ])
+  expect(plan.settings.max_transfers).toBe(2)
+})

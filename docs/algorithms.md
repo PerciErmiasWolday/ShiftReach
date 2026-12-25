@@ -140,6 +140,79 @@ too, as `split_by_day` does at midnight.
 Give each block the first lane whose last block has ended; open a new lane if there is none. When a block
 starts after every lane has ended, the group is finished and they all share its lane count.
 
+# Trips with changes
+
+## 11. The fewest rides, the earliest arrival: `raptor.search`
+
+**Naive approach.** Try every ride from A, then every ride from everywhere those reach, and so on. The
+number of combinations explodes.
+
+**Why not plain Dijkstra?** It finds the earliest arrival but not "with at most two changes", and it
+would treat six million timetable rows as edges.
+
+**What we do.** RAPTOR works in rounds. After round k we know the earliest arrival at every stop using
+at most k rides.
+
+```
+round 0: you are at A at 8:00
+each round:
+  for every line serving a stop reached in the last round:
+      ride along it, always on the earliest trip you could have caught
+      note each stop where you arrive earlier than before
+  walk on from those stops to others nearby (one walk, never two in a row)
+```
+
+Each line is walked once per round, and finding "the earliest trip I can catch" is a binary search.
+Cost per round: O(stops on the lines reached · log trips).
+
+**Worked example.** Leave A at 8:00. Two minutes are kept free for each change.
+
+| Line | Times |
+|---|---|
+| Red | A 8:05 → B 8:15 → C 8:40 |
+| Blue | B 8:16 → D 8:25, and B 8:20 → D 8:29 |
+| Green | A 8:10 → D 8:50 |
+
+| Round | B | C | D |
+|---|---|---|---|
+| 1 | 8:15 | 8:40 | 8:50 (Green) |
+| 2 | – | – | 8:29 (Red, then the 8:20 Blue) |
+
+At B you are ready at 8:17, so the 8:16 has gone. Both answers for D are kept: one is simpler, the
+other sooner.
+
+**The walking trap.** Suppose you can *walk* to stop S by 8:10, and a bus also reaches S at 8:12. It is
+tempting to discard the bus because it is later. But the walker has used their one walk, while the bus
+passenger may still walk on from S. So rides are compared only with rides (`by_ride`). An early version
+got this wrong, and the brute-force test caught it.
+
+**The overtaking trap.** Binary search needs trips in order at every stop. An express that passes a
+local breaks that, so `without_overtaking` puts it in a line of its own.
+
+## 12. "Arrive by" without a second algorithm: `mirror`
+
+Turn every time t into −t and reverse every line. "The latest I can leave and arrive by 9:00" becomes
+"the earliest I can arrive, leaving at −9:00". The same tested search answers both.
+
+Then search once more in the other direction from the answer. It removes pointless waiting: if you must
+leave at 8:20 either way, take the version that arrives soonest.
+
+## 13. Every journey in an evening: `every_journey`
+
+Find the earliest arrival, then the latest departure that still makes it. That is one useful journey.
+Step one second past its departure and repeat. The number of searches depends on the number of useful
+journeys, not the number of minutes.
+
+## 14. How trips with changes are tested
+
+- On small random networks, a brute-force search tries every sequence of rides and walks. RAPTOR must
+  find the same arrival for every number of rides, forwards and backwards.
+- On the real CTA schedule, 80 random trips were compared with a separate script that scans all 201,227
+  connections. 79 agreed. In the other, ShiftRun found a 7-minute walk the script does not consider.
+
+**Exercise.** Prefer the journey with fewer changes when it arrives at most 5 minutes later. Hint:
+`search` already returns one answer per number of rides.
+
 ## Functions Perci Should Be Able to Implement Independently
 
 Delete the body, keep the tests, and make them pass again. Easiest first:
@@ -154,4 +227,6 @@ Delete the body, keep the tests, and make them pass again. Easiest first:
 8. `find_overlaps`: sorting, and knowing when to stop
 9. `split_by_day` and `pay_for`: `Decimal`, and rounding a running total
 10. `longest_gap`, then `check_travel`: the hardest here, because of the special cases
-11. Next: Connection Scan for transfers
+11. `mirror`: small, but draw it on paper first
+12. `without_overtaking`: a greedy grouping, like `layOut`
+13. `_ride`, then `search`: RAPTOR itself. Start with one line and one round

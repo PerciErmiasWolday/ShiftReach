@@ -5,6 +5,9 @@ Weekday "Demo Line" trains, Riverside Works -> Loop Plaza (+20 min) -> Maple Ter
 Route 20 express bus, Riverside Works -> Maple Terrace: leaves 23:20, arrives 23:45.
     It leaves after the 23:10 train and still arrives before it (23:50).
 Saturday trains: 22:00, 23:00.  Sunday trains: 21:00.
+Route 30 bus, Loop Plaza -> Hilltop (+15 min): leaves 22:55, 23:32, 24:01.
+    From Riverside Works you change at Loop Plaza. The 22:30 train gives 5 minutes to change, the
+    23:10 train exactly the 2 minutes required, and the 23:40 train one minute too few.
 Friday 1 January 2027 is a holiday: weekday service is removed, Sunday service added.
 """
 
@@ -15,6 +18,7 @@ WORK, HOME, PLAZA = "station:W", "station:H", "stop:0501"
 MAIN_FIRST, OAK_FIFTH = "stop:0301", "stop:0401"
 HARBOR, PARK, DOCK = "stop:0601", "stop:0701", "stop:0801"
 UNSERVED = "stop:0901"
+HILLTOP = "stop:0951"
 
 _FILES = {
     "agency.txt": """agency_id,agency_name,agency_url,agency_timezone
@@ -35,11 +39,13 @@ H,Maple Terrace,41.9500,-87.6500,1,
 0701,Express Park,41.9400,-87.6100,0,
 0801,Island Dock,41.9600,-87.6200,0,
 0901,Quiet Corner,41.9900,-87.7000,0,
+0951,Hilltop,41.9700,-87.6700,0,
 """,
     "routes.txt": """route_id,route_short_name,route_long_name,route_type,route_color,route_text_color
 R1,,Demo Line,1,2e5b47,ffffff
 10,10,Demo Loop,3,565a5c,ffffff
 20,20,Demo Express,3,565a5c,ffffff
+30,30,Demo Crosstown,3,565a5c,ffffff
 """,
     "calendar.txt": """service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
 WK,1,1,1,1,1,0,0,20261201,20271231
@@ -87,6 +93,10 @@ def write_feed(path: Path, overrides: dict[str, str | None] | None = None) -> No
             trip("R1", service, f"{service}-{t}", calls)
     trip("R1", "WK", "WK-back", [("0202", "22:45:00", 0, 1), ("0102", "23:25:00", 1, 0)])
     trip("20", "WK", "WK-express", [("0101", "23:20:00", 0, 1), ("0201", "23:45:00", 1, 0)])
+    for t in ["22:55", "23:32", "24:01"]:
+        trip("30", "WK", f"WK-hill-{t}", [
+            ("0501", _plus(t, 0), 0, 1), ("0951", _plus(t, 15), 1, 0),
+        ])  # fmt: skip
     # Calls at Main & 1st twice.
     trip("10", "WK", "WK-loop", [
         ("0301", "22:00:00", 0, 0), ("0401", "22:10:00", 0, 0),

@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,7 +10,9 @@ from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from app import db
 from app.main import app
+from app.synthetic import HILLTOP, HOME, WORK
 
 client = TestClient(app)
 MONDAY = date(2027, 1, 4)
@@ -333,9 +336,9 @@ def test_journeys_go_from_home_through_the_day_and_back() -> None:
     ]
     # Chicago is UTC-6. No trip home between the two Monday shifts, but one overnight.
     assert sorted(trips) == sorted([
-        ("home", "gym", "14:40", ""), ("gym", "library", "19:30", ""),
+        ("home", "gym", "14:40", "15:00"), ("gym", "library", "19:30", "20:00"),
         ("library", "home", "22:00", "22:40"),
-        ("home", "gym", "14:40", ""), ("gym", "home", "18:00", "18:20"),
+        ("home", "gym", "14:40", "15:00"), ("gym", "home", "18:00", "18:20"),
     ])  # fmt: skip
 
 
@@ -421,3 +424,103 @@ def test_overlaps_match_a_minute_by_minute_check(
         frozenset(k.split(":")[0] for k in c["keys"]) for c in analyze(shifts)["conflicts"]
     }  # fmt: skip
     assert found == expected
+
+
+# ---- travel from the transit schedule (timetable at the top of app/synthetic.py)
+
+STOPS = {
+    "locations": [
+        {"id": "work", "name": "Works", "place_id": WORK, "walk_minutes": 5},
+        {"id": "hill", "name": "Hilltop", "place_id": HILLTOP, "walk_minutes": 5},
+        {"id": "flat", "name": "Flat", "place_id": HOME, "walk_minutes": 5},
+    ]
+}
+
+
+@pytest.fixture
+def schedule(synthetic_db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(db, "DATA_DIR", synthetic_db.parent)
+
+
+def works_then_hilltop(end: str, start: str, **plan: Any) -> dict[str, Any]:
+    return analyze(
+        [shift("a", 0, "18:00", end, location_id="work"),
+         shift("b", 0, start, "23:59", location_id="hill")],
+        **(STOPS | plan),
+    )  # fmt: skip
+
+
+@pytest.mark.usefixtures("schedule")
+def test_job_to_job_by_train_and_bus() -> None:
+    # Train 22:30, bus 22:55, there 23:10, door 23:15. Leave by 22:30 - 2 - 5 = 22:23.
+    result = works_then_hilltop("22:13", "23:15")
+    assert result["conflicts"] == []
+    (trip,) = result["journeys"]
+    assert (trip["leave_by"], trip["arrive"], trip["source"]) == (
+        "2027-01-05T04:23:00Z", "2027-01-05T05:15:00Z", "schedule",
+    )  # fmt: skip
+    assert [leg["route"]["label"] for leg in trip["legs"]] == ["Demo Line", "30"]
+
+
+@pytest.mark.usefixtures("schedule")
+@pytest.mark.parametrize(
+    ("end", "expected", "deficit"),
+    [("22:14", "LIMITED_BUFFER", 0), ("22:23", "LIMITED_BUFFER", 0),
+     ("22:24", "INSUFFICIENT_TRAVEL_TIME", 1)],
+)  # fmt: skip
+def test_missing_the_connection_by_a_minute(end: str, expected: str, deficit: int) -> None:
+    (conflict,) = works_then_hilltop(end, "23:15")["conflicts"]
+    assert (conflict["type"], conflict["deficit_minutes"]) == (expected, deficit)
+
+
+@pytest.mark.usefixtures("schedule")
+def test_own_estimate_replaces_the_schedule() -> None:
+    result = works_then_hilltop(
+        "22:40", "23:15", travel_times=[{"from_id": "work", "to_id": "hill", "minutes": 20}]
+    )
+    assert result["conflicts"] == []
+    assert result["journeys"][0]["source"] == "your_estimate"
+
+
+@pytest.mark.usefixtures("schedule")
+def test_no_service_is_a_conflict_but_an_uncovered_date_is_a_question() -> None:
+    plan = STOPS | {"settings": {"max_transfers": 0}}
+    (conflict,) = works_then_hilltop("22:13", "23:15", **plan)["conflicts"]
+    assert conflict["type"] == "NO_TRANSPORTATION"
+
+    late = [
+        shift("a", 0, "18:00", "20:00", location_id="work") | {"date": "2028-03-06"},
+        shift("b", 0, "21:00", "22:00", location_id="hill") | {"date": "2028-03-06"},
+    ]
+    (conflict,) = analyze(late, start="2028-03-06", **STOPS)["conflicts"]
+    assert (conflict["type"], conflict["severity"]) == ("UNKNOWN_TRAVEL", "unknown")
+
+
+@pytest.mark.usefixtures("schedule")
+def test_shift_that_ends_after_the_last_train() -> None:
+    night = [shift("a", 0, "20:00", "01:30", location_id="work")]
+    home = {"home_location_id": "flat"}
+    result = analyze(night, **STOPS, settings=home)
+    # Getting there also fails: no train runs between 05:00 and 22:00.
+    assert types(result) == ["NO_TRANSPORTATION", "NO_TRANSPORTATION"]
+    # The shift itself is still worked and paid.
+    assert result["earnings"]["clashing"]["gross"] == "0.00"
+    # An hour earlier, the 25:30 train is there: free 00:30, at the stop 00:37, a 53 min wait.
+    earlier = [shift("a", 0, "20:00", "00:30", location_id="work")]
+    (trip,) = [j for j in analyze(earlier, **STOPS, settings=home)["journeys"] if not j["to_key"]]
+    assert (trip["leave_by"], trip["arrive"]) == ("2027-01-05T07:23:00Z", "2027-01-05T08:15:00Z")
+
+
+@pytest.mark.usefixtures("schedule")
+def test_a_stop_missing_from_the_schedule_asks_for_a_time() -> None:
+    places = [STOPS["locations"][0], STOPS["locations"][1] | {"place_id": "stop:gone"}]
+    assert types(works_then_hilltop("22:13", "23:15", locations=places)) == ["UNKNOWN_TRAVEL"]
+
+
+def test_pay_still_works_when_no_schedule_is_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    result = works_then_hilltop("22:13", "23:15")
+    assert types(result) == ["UNKNOWN_TRAVEL"]
+    assert result["earnings"]["confirmed"]["minutes"] > 0

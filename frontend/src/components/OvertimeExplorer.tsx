@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from 'react'
 import type { Ride, RideHome, RideHomeRequest, Scenario } from '../api'
 import { clock, duration } from '../format'
-import { RouteTag } from './RouteTag'
+import { Track } from './Legs'
+import { legSteps, type Step } from './legSteps'
 
 const STEPS = [0, 5, 10, 15, 20, 30, 45, 60]
 
@@ -163,48 +164,27 @@ function EveningStrip({
 }
 
 function Journey({ scenario, ride }: { scenario: Scenario; ride: Ride }) {
-  const steps = [
-    [scenario.leaves_work, 'Leave work', null],
-    [
-      scenario.reaches_stop,
-      `Reach ${ride.from_stop}`,
-      `Wait ${duration(scenario.wait_minutes ?? 0)}`,
-    ],
-    [ride.departure, null, null],
-    [ride.arrival, `Get off at ${ride.to_stop}`, null],
-    [ride.home_at, 'Home', `${duration(scenario.total_minutes ?? 0)} after leaving work`],
-  ] as const
+  const steps: Step[] = [
+    { time: scenario.leaves_work, color: null, text: 'Leave work' },
+    {
+      time: scenario.reaches_stop,
+      color: null,
+      text: `Reach ${ride.from_stop}`,
+      detail: `Wait ${duration(scenario.wait_minutes ?? 0)}`,
+    },
+    ...legSteps(ride.legs),
+    {
+      time: ride.home_at,
+      color: null,
+      text: 'Home',
+      detail: `${duration(scenario.total_minutes ?? 0)} after leaving work`,
+    },
+  ]
   return (
     <>
       <p className="font-semibold">Home by</p>
-      <p className="font-display text-[5rem] font-black leading-none">{clock(ride.home_at)}</p>
-      <ol className="mt-5">
-        {steps.map(([time, title, detail], index) => (
-          <li key={index} className="relative grid grid-cols-[5rem_1fr] gap-3 pb-5 pl-9 last:pb-0">
-            {index < steps.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={`absolute left-1.5 top-3 h-full w-2 ${index === 2 ? '' : 'hatch'}`}
-                style={index === 2 ? { backgroundColor: ride.route.color } : undefined}
-              />
-            )}
-            <span
-              aria-hidden="true"
-              className="absolute left-0 top-0.5 h-5 w-5 rounded-full border-[5px] border-ink bg-white"
-            />
-            <span className="font-semibold">{clock(time)}</span>
-            <span>
-              {title ?? (
-                <>
-                  Board <RouteTag route={ride.route} />
-                  {ride.headsign && ` toward ${ride.headsign}`}
-                </>
-              )}
-              {detail && <span className="block text-sm text-soft">{detail}</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <p className="mb-5 font-display text-[5rem] font-black leading-none">{clock(ride.home_at)}</p>
+      <Track steps={steps} />
       <p className="mt-5 text-sm text-soft">
         {scenario.option_count === 1
           ? 'This is the only ride within your limits.'
@@ -237,8 +217,8 @@ function NoRide({
         {tooClose &&
           `The ${clock(tooClose.departure)} ride leaves less than ${request.boarding_buffer_minutes} min later, too close to count on. `}
         {next
-          ? `The next direct ride leaves at ${clock(next.departure)}, which is outside your limits.`
-          : 'No other direct ride is scheduled for hours after that.'}{' '}
+          ? `The next ride leaves at ${clock(next.departure)}, which is outside your limits.`
+          : 'No other ride is scheduled for hours after that.'}{' '}
         You would need another way home.
       </p>
     </div>

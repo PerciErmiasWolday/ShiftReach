@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { Field, MinutesInput } from '../components/Field'
 import { JobEditor } from '../components/JobEditor'
 import { PlaceSelect } from '../components/PlaceSelect'
+import { StopPicker } from '../components/StopPicker'
 import { chicagoToday, dateLabel, money } from '../format'
 import { JOB_COLORS } from '../planner/display'
 import { newJob } from '../planner/drafts'
 import { deleteLocation, setTravel, travelBetween } from '../planner/edit'
-import { update, usePlanner } from '../planner/store'
-import type { Employer, Role } from '../planner/types'
+import { newPlace, update, usePlanner } from '../planner/store'
+import type { Employer, Location, Role } from '../planner/types'
 
 function ratesText(role: Role) {
   if (!role.rates.length) return 'No pay rate yet'
@@ -93,8 +94,8 @@ function Places() {
         Places and travel
       </h2>
       <p className="mt-4 max-w-2xl leading-relaxed">
-        Your own estimates, door to door. They are used in both directions to check that you can get
-        from one commitment to the next. Leave a trip empty if you never make it.
+        Choose the nearest bus stop or train station for each place, and ShiftRun finds the trips
+        between them in the CTA schedule. Or enter your own time, which is always used instead.
       </p>
       <div className="mt-6 grid gap-x-14 gap-y-10 lg:grid-cols-2">
         <div className="space-y-5">
@@ -110,20 +111,7 @@ function Places() {
             <h3 className="font-semibold">Your places</h3>
             <ul>
               {plan.locations.map((l) => (
-                <li
-                  key={l.id}
-                  className="flex items-center justify-between gap-4 border-b border-rule"
-                >
-                  {l.name}
-                  <button
-                    type="button"
-                    className="text-link min-h-11"
-                    aria-label={`Delete ${l.name}`}
-                    onClick={() => update((p) => deleteLocation(p, l.id), `${l.name} deleted.`)}
-                  >
-                    Delete
-                  </button>
-                </li>
+                <PlaceRow key={l.id} place={l} />
               ))}
             </ul>
             <form
@@ -134,7 +122,7 @@ function Places() {
                 if (!trimmed) return
                 update((p) => ({
                   ...p,
-                  locations: [...p.locations, { id: crypto.randomUUID(), name: trimmed }],
+                  locations: [...p.locations, newPlace(crypto.randomUUID(), trimmed)],
                 }))
                 setName('')
               }}
@@ -155,7 +143,10 @@ function Places() {
         </div>
         {pairs.length > 0 && (
           <div>
-            <h3 className="font-semibold">Travel times</h3>
+            <h3 className="font-semibold">Your own travel times</h3>
+            <p className="text-sm text-soft">
+              Door to door, both ways. Leave empty to use the schedule.
+            </p>
             <ul>
               {pairs.map(([a, b]) => (
                 <li
@@ -176,5 +167,49 @@ function Places() {
         )}
       </div>
     </section>
+  )
+}
+
+/** A place opens to show its stop, which is what links it to the transit schedule. */
+function PlaceRow({ place }: { place: Location }) {
+  const change = (next: Partial<Location>) =>
+    update((p) => ({
+      ...p,
+      locations: p.locations.map((l) => (l.id === place.id ? { ...l, ...next } : l)),
+    }))
+  const stop = place.place_id
+    ? { place_id: place.place_id, name: place.stop_name ?? '', is_station: false, routes: [] }
+    : null
+  return (
+    <li className="border-b border-rule">
+      <details>
+        <summary className="cursor-pointer py-2.5">
+          <span className="font-medium">{place.name}</span>{' '}
+          <span className="text-soft">
+            {stop ? `${stop.name}, ${place.walk_minutes} min walk` : 'No stop chosen'}
+          </span>
+        </summary>
+        <div className="space-y-3 border-l-8 border-sky pb-2 pl-4">
+          <StopPicker
+            label={`Stop near ${place.name}`}
+            value={stop}
+            onChange={(s) => change({ place_id: s?.place_id ?? null, stop_name: s?.name ?? null })}
+          />
+          <Field label="Walk to the stop">
+            <MinutesInput
+              value={place.walk_minutes}
+              onChange={(minutes) => change({ walk_minutes: Math.min(minutes ?? 0, 60) })}
+            />
+          </Field>
+          <button
+            type="button"
+            className="text-link min-h-11"
+            onClick={() => update((p) => deleteLocation(p, place.id), `${place.name} deleted.`)}
+          >
+            Delete {place.name}
+          </button>
+        </div>
+      </details>
+    </li>
   )
 }

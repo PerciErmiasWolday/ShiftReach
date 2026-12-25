@@ -21,6 +21,7 @@ import { OverviewPage } from './pages/OverviewPage'
 import { ResultsPage } from './pages/ResultsPage'
 import { SchedulePage } from './pages/SchedulePage'
 import { SettingsPage } from './pages/SettingsPage'
+import { TripPage } from './pages/TripPage'
 import { deleteEverything, dismissUndo, undo, usePlanner } from './planner/store'
 
 const Wordmark = () => (
@@ -37,11 +38,16 @@ const TABS: { to: string; label: string; icon: LucideIcon; also?: string[] }[] =
   { to: '/', label: 'Overview', icon: House },
   { to: '/schedule', label: 'Schedule', icon: CalendarDays },
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
-  { to: '/commute', label: 'Commute', icon: TrainFront, also: ['/results', '/how-it-works'] },
+  {
+    to: '/commute',
+    label: 'Commute',
+    icon: TrainFront,
+    also: ['/trip', '/results', '/how-it-works'],
+  },
   { to: '/earnings', label: 'Earnings', icon: Wallet },
 ]
-/** Pages about CTA rides, which must credit the agency. */
-const TRANSIT_PAGES = ['/commute', '/results', '/how-it-works']
+/** Pages that show CTA rides, which must credit the agency. */
+const TRANSIT_PAGES = ['/', '/schedule', '/commute', '/trip', '/results', '/how-it-works']
 
 export function App() {
   const { pathname } = useLocation()
@@ -117,6 +123,7 @@ export function App() {
             <Route path="/earnings" element={<EarningsPage week={week} />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/commute" element={<HomePage />} />
+            <Route path="/trip" element={<TripPage />} />
             <Route path="/results" element={<ResultsPage />} />
             <Route path="/how-it-works" element={<MethodologyPage />} />
             <Route

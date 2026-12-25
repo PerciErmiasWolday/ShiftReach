@@ -55,6 +55,16 @@ const answer: RideHome = {
       to_stop: 'Maple Terrace',
       headsign: 'Demo',
       route: WORK.routes[0] ?? { label: '', name: '', mode: 'train', color: '', text_color: '' },
+      legs: [
+        {
+          departure: plus(30),
+          arrival: plus(70),
+          from_stop: 'Riverside Works',
+          to_stop: 'Maple Terrace',
+          headsign: 'Demo',
+          route: WORK.routes[0] ?? null,
+        },
+      ],
     },
   ],
   scenarios,
@@ -87,6 +97,7 @@ const request: RideHomeRequest = {
   boarding_buffer_minutes: 2,
   max_wait_minutes: 45,
   max_commute_minutes: 90,
+  max_transfers: 0,
 }
 
 let sent: { url: string; body?: unknown }[]
