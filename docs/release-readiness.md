@@ -23,7 +23,7 @@ Those steps need you (section 3).
 
 | Test | Result |
 |---|---|
-| Backend and frontend tests | 240 and 53 pass, also in a fresh copy made by following the README |
+| Backend and frontend tests | 283 and 69 pass. Before calendar sync was added (240 and 53) they also passed in a fresh copy made by following the README |
 | Type checks, style checks, known weaknesses in frontend packages | Clean |
 | First visit in Chrome over plain http, at 1280 and 375 px: sample, two jobs, places, shifts, a clash, pay, a copy | Pass. Pay matched a sum done by hand |
 | Restoring that copy in an empty browser | Identical |
@@ -31,6 +31,7 @@ Those steps need you (section 3).
 | Main tasks with the keyboard only, Chrome and Firefox | Pass |
 | WebKit, the engine in Safari: job, shift, goal, trip; delete and restore | Pass |
 | Google: blocked pop-up, one permission missing, no network, repeats, a moved and a cancelled shift, no doubles, expiry, disconnect | Pass, against simulated Google |
+| Calendar sync in Chrome and Firefox: connect, changes while closed, outage, permission taken back, disconnect | Pass, against simulated Google and Microsoft. Not tried in Safari's engine |
 | Both containers with the made-up network; one with the live CTA download inside 1 GB | Pass. Ready 40 seconds after starting with an empty disk |
 | HTTPS through Caddy, and visitors who fake their address | Redirects to https; the limit still holds |
 | 30 people with new weeks at the same moment, on a laptop | All answered. The last after 6.7 s; asking again takes 0.01 s |
