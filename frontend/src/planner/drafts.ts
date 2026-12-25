@@ -59,3 +59,10 @@ export function newJob(plan: Plan): Employer {
     roles: [newRole()],
   }
 }
+
+/** The rate that applies on a date: the latest one that has started. */
+export const rateOn = (role: Role, date: string) =>
+  role.rates
+    .filter((r) => (r.effective_from ?? '') <= date)
+    .sort((a, b) => (a.effective_from ?? '').localeCompare(b.effective_from ?? ''))
+    .at(-1)

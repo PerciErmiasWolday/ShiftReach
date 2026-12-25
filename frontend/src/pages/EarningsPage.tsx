@@ -5,7 +5,15 @@ import { Goals } from '../components/Goals'
 import { MonthNav } from '../components/MonthNav'
 import { EarningsTabs } from '../components/Tabs'
 import { WeekNav, type Week } from '../components/WeekNav'
-import { addDays, dateLabel, daysInMonth, duration, money, monthStart } from '../format'
+import {
+  addDays,
+  chicagoToday,
+  dateLabel,
+  daysInMonth,
+  duration,
+  money,
+  monthStart,
+} from '../format'
 import { JOB_COLORS } from '../planner/display'
 import { usePlanner } from '../planner/store'
 import type { Earnings, Tally } from '../planner/types'
@@ -20,6 +28,11 @@ export function EarningsPage({ week }: { week: Week }) {
   const analysis = useAnalysis(isWeek ? week.start : month, isWeek ? 7 : daysInMonth(month))
   const pay = analysis.data?.earnings
   const dates = analysis.data?.dates ?? []
+  // Goals and pay periods follow the week or month on screen, or they would contradict it.
+  const first = isWeek ? week.start : month
+  const last = addDays(first, (isWeek ? 7 : daysInMonth(month)) - 1)
+  const today = chicagoToday()
+  const date = first <= today && today <= last ? today : first
   return (
     <>
       <EarningsTabs />
@@ -90,7 +103,16 @@ export function EarningsPage({ week }: { week: Week }) {
                 <li className="bg-sky-pale px-4 py-3">
                   Not included: {pay.optional_that_do_not_fit} optional{' '}
                   {pay.optional_that_do_not_fit === 1 ? 'shift that clashes' : 'shifts that clash'}{' '}
-                  with something.
+                  with something confirmed.
+                </li>
+              )}
+              {pay.optional_rivals > 0 && (
+                <li className="bg-sky-pale px-4 py-3">
+                  Not included: {pay.optional_rivals} optional shifts that clash only with each
+                  other, so you can take some of them.{' '}
+                  <Link to="/optimize" className="text-link">
+                    See which
+                  </Link>
                 </li>
               )}
             </ul>
@@ -167,8 +189,8 @@ export function EarningsPage({ week }: { week: Week }) {
             </p>
           </>
         )}
-        <Goals />
-        <PayPeriods />
+        <Goals date={date} />
+        <PayPeriods date={date} />
       </div>
     </>
   )
@@ -253,14 +275,14 @@ function ByRole({ pay }: { pay: Earnings }) {
   )
 }
 
-function PayPeriods() {
+function PayPeriods({ date }: { date: string }) {
   const { plan } = usePlanner()
-  const outlook = useOutlook()
+  const outlook = useOutlook(date)
   if (!outlook.data?.pay_periods.length) return null
   return (
     <section className="mt-14 max-w-3xl" aria-labelledby="periods">
       <h2 id="periods" className="subhead border-b-8 border-ink pb-3">
-        Current pay periods
+        Pay periods
       </h2>
       <ul>
         {outlook.data.pay_periods.map((p) => (

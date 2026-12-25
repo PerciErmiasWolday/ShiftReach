@@ -63,3 +63,6 @@ export const firmClashes = ({ conflicts, items }: Analysis) =>
       c.severity === 'blocking' &&
       c.keys.every((key) => items.find((i) => i.key === key)?.firm ?? true),
   )
+
+/** For required names: the server trims them, so spaces alone would count as empty. */
+export const NOT_BLANK = { pattern: '.*\\S.*', title: 'A name' }

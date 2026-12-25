@@ -16,7 +16,7 @@ from hypothesis import strategies as st
 
 from app.db import open_schedule
 from app.ingest import import_feed
-from app.journeys import Journey, Router
+from app.journeys import Journey, Router, _walk_at_once
 from app.raptor import Layer, Line, Lines, search
 from app.routing import find_rides, get_place
 from app.synthetic import DOCK, HARBOR, HILLTOP, HOME, PARK, UNSERVED, WORK, write_feed
@@ -317,3 +317,8 @@ def test_backwards_search_finds_the_last_moment_to_leave(
 
     last = max((t for t in range(-20, 61) if works(t)), default=None)
     assert (-min(found.values()) if found else None) == last
+
+
+def test_a_walk_between_vehicles_starts_on_getting_off() -> None:
+    late = [(1, 10, 11, 0, 600), (None, 11, 12, 900, 1000), (2, 12, 13, 1000, 2000)]
+    assert _walk_at_once(late) == [late[0], (None, 11, 12, 600, 700), late[2]]

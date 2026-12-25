@@ -253,6 +253,8 @@ export interface Earnings {
   optional: Tally
   clashing: Tally
   optional_that_do_not_fit: number
+  /** Clash only with each other, so one of them may still fit. */
+  optional_rivals: number
   shifts_without_rate: number
   confirmed_shifts: number
   by_day: Tally[]

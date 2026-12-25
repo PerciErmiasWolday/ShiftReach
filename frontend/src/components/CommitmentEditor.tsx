@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, dateLabel, weekdayOf } from '../format'
-import { KIND_NAMES, WEEKDAYS } from '../planner/display'
+import { KIND_NAMES, NOT_BLANK, WEEKDAYS } from '../planner/display'
 import { deleteCommitment, saveCommitment, saveOneDate, skipDate } from '../planner/edit'
-import type { Editing } from '../planner/drafts'
+import { rateOn, type Editing } from '../planner/drafts'
 import { update, usePlanner } from '../planner/store'
 import type { Commitment, Kind, Status } from '../planner/types'
 import { Field, MinutesInput, MoneyInput } from './Field'
@@ -163,6 +163,7 @@ export function CommitmentEditor({
                 className="field"
                 required
                 maxLength={120}
+                {...NOT_BLANK}
                 placeholder={c.kind === 'class' ? 'Algorithms' : ''}
                 value={c.title}
                 onChange={(event) => set({ title: event.target.value })}
@@ -329,7 +330,7 @@ export function CommitmentEditor({
                 >
                   <MoneyInput
                     value={c.hourly_override ?? ''}
-                    placeholder={role?.rates.at(-1)?.hourly}
+                    placeholder={role && rateOn(role, c.date)?.hourly}
                     onChange={(amount) => set({ hourly_override: amount })}
                   />
                 </Field>

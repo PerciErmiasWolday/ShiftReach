@@ -10,7 +10,7 @@ Rules, stated once:
   * This is gross pay. No tax, no overtime rules.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -95,7 +95,8 @@ class Earnings:
     optional: Tally = field(default_factory=Tally)
     # Confirmed pay from shifts that clash with something, so may not all be earned.
     clashing: Tally = field(default_factory=Tally)
-    optional_that_do_not_fit: int = 0
+    optional_that_do_not_fit: int = 0  # clash with something confirmed
+    optional_rivals: int = 0  # clash only with other optional shifts, so one of them may fit
     shifts_without_rate: int = 0
     confirmed_shifts: int = 0
     by_day: dict[date, Tally] = field(default_factory=dict)  # confirmed only
@@ -114,9 +115,14 @@ def hourly_after_travel(
 
 
 def summarize(
-    shifts: Iterable[Occurrence], blocked: set[str], days: list[date], tz: ZoneInfo
+    shifts: Iterable[Occurrence],
+    blocked: set[str],
+    days: list[date],
+    tz: ZoneInfo,
+    rivals: Collection[str] = (),
 ) -> Earnings:
-    """Add up the pay that falls on `days`. `blocked` holds the keys of shifts that clash."""
+    """Add up the pay that falls on `days`. `blocked` holds the keys of shifts that clash, and
+    `rivals` those among them that clash only with other optional shifts."""
     total = Earnings(by_day={d: Tally() for d in days})
     for shift in shifts:
         if shift.employer is None:
@@ -128,7 +134,10 @@ def summarize(
             total.shifts_without_rate += 1
         clashes = shift.key in blocked
         if not shift.firm and clashes:
-            total.optional_that_do_not_fit += 1
+            if shift.key in rivals:
+                total.optional_rivals += 1
+            else:
+                total.optional_that_do_not_fit += 1
             continue
         employer = total.by_employer.setdefault(
             shift.employer.id,

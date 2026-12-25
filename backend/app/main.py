@@ -92,15 +92,36 @@ def app_error(_: Request, error: AppError) -> JSONResponse:
     return JSONResponse({"code": error.code, "message": error.message}, error.status)
 
 
+PLAN_PARTS = {
+    "settings": ("A setting", "Settings"),
+    "employers": ("A job", "Jobs"),
+    "locations": ("A place", "Jobs"),
+    "travel_times": ("A travel time", "Jobs"),
+    "commitments": ("Something in your schedule", "Schedule"),
+    "calendars": ("A calendar", "Settings"),
+    "records": ("A record of hours worked", "Earnings, Hours worked"),
+    "paychecks": ("A pay stub", "Earnings, Hours worked"),
+    "goals": ("A goal", "Earnings"),
+}
+
+
 @app.exception_handler(RequestValidationError)
 def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
     # Name the fields but do not echo what was typed.
     fields = [
         {"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]} for e in error.errors()
     ]
-    return JSONResponse(
-        {"code": "INVALID_REQUEST", "message": "Some answers need fixing.", "fields": fields}, 422
+    # The forms prevent this. If something slips through, say where, or every page seems broken.
+    where = next(
+        (e["loc"][2] for e in error.errors() if e["loc"][1:2] == ("plan",) and e["loc"][2:]), ""
     )
+    thing, page = PLAN_PARTS.get(str(where), ("", ""))
+    message = (
+        f"{thing} has an answer that cannot be used. Change or delete it under {page}."
+        if thing
+        else "Some answers need fixing."
+    )
+    return JSONResponse({"code": "INVALID_REQUEST", "message": message, "fields": fields}, 422)
 
 
 @app.exception_handler(Exception)

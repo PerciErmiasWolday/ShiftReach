@@ -17,10 +17,10 @@ export function useAnalysis(start: string, days = 7) {
   })
 }
 
-/** Goals, pay periods and pay stub checks. */
-export function useOutlook() {
+/** Goals and pay periods that contain `date` (today unless given), and pay stub checks. */
+export function useOutlook(date?: string) {
   const { plan, week_starts } = usePlanner()
-  const today = chicagoToday()
+  const today = date ?? chicagoToday()
   return useQuery({
     queryKey: ['outlook', today, week_starts, plan],
     queryFn: () => getOutlook(plan, today, week_starts),

@@ -80,7 +80,7 @@ export function OptimizePage({ week }: { week: Week }) {
           </Field>
           {priority === 'goal' && (
             <Field label="Amount for the week">
-              <MoneyInput unit="" value={target} onChange={setTarget} />
+              <MoneyInput positive digits={6} unit="" value={target} onChange={setTarget} />
             </Field>
           )}
           {priority === 'employer' && (
@@ -99,6 +99,11 @@ export function OptimizePage({ week }: { week: Week }) {
             </Field>
           )}
         </div>
+        {priority === 'goal' && !question.target && (
+          <p className="mt-4 bg-lamp px-4 py-3">
+            Enter the amount you want to reach, such as 450.00. Until then this shows the most pay.
+          </p>
+        )}
         {result.error && (
           <div className="mt-6">
             <AnalysisProblem error={result.error} />
@@ -221,10 +226,12 @@ function Answer({ data, priority }: { data: Recommendation; priority: Priority }
           </div>
         )}
       </section>
-      {best.conflicts.some((c) => c.severity === 'unknown') && (
-        <section className="mt-8" aria-label="Not checked">
-          <h2 className="mb-2 font-display text-2xl font-black">Not checked yet</h2>
-          <ConflictList conflicts={best.conflicts.filter((c) => c.severity === 'unknown')} />
+      {best.conflicts.length > 0 && (
+        <section className="mt-8" aria-labelledby="before">
+          <h2 id="before" className="mb-2 font-display text-2xl font-black">
+            Know before you take {best.take.length === 1 ? 'it' : 'them'}
+          </h2>
+          <ConflictList conflicts={best.conflicts} />
         </section>
       )}
       <Options data={data} priority={priority} names={names} />

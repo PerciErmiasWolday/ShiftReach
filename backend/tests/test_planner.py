@@ -1,6 +1,6 @@
 """Schedule, conflict and pay rules. Expected values are worked out by hand in the comments."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 
 from app import db
 from app.main import app
+from app.planner.travel import Trip
 from app.synthetic import HILLTOP, HOME, WORK
 
 client = TestClient(app)
@@ -577,3 +578,38 @@ def test_an_optional_shift_does_not_move_the_car() -> None:
     first, second = TWO_STOPS
     result = analyze([first | {"status": "optional"}, second], **by("walk"))
     assert "VEHICLE_ELSEWHERE" not in types(result)
+
+
+@pytest.mark.parametrize(("end", "minutes"), [("02:45", 15), ("03:00", 30), ("03:30", 60)])
+def test_a_shift_inside_the_hour_that_the_clocks_skip_is_not_lost(end: str, minutes: int) -> None:
+    body = shift("a", 0, "02:30", end) | {"date": "2027-03-14"}
+    result = analyze([body], start="2027-03-08")
+    assert [i["paid_minutes"] for i in result["items"]] == [minutes]
+    assert result["earnings"]["confirmed"]["minutes"] == minutes
+
+
+def test_optional_shifts_that_only_clash_with_each_other_are_a_choice() -> None:
+    offers = [
+        shift("a", 1, "09:00", "12:00", status="optional"),
+        shift("b", 1, "10:00", "12:00", status="optional"),
+        shift("b", 2, "10:00", "12:00", status="optional"),
+        shift("a", 2, "11:00", "13:00", status="optional"),  # also against the class
+    ]
+    pay = analyze([*offers, event("class", 2, "12:00", "14:00")])["earnings"]
+    assert (pay["optional_rivals"], pay["optional_that_do_not_fit"]) == (3, 1)
+    assert pay["optional"]["gross"] == "0.00"  # never a total nobody could earn
+
+
+def test_trip_minutes_agree_with_the_clock_times_shown() -> None:
+    leave, arrive = datetime(2027, 1, 4, 8, 30, 50), datetime(2027, 1, 4, 8, 51, 10)
+    assert Trip(leave, arrive, "schedule").minutes == 21
+
+
+def test_a_trip_of_no_minutes_can_still_cost_money() -> None:
+    plan = {
+        "locations": PLACES,
+        "travel_times": [{"from_id": "home", "to_id": "gym", "minutes": 0, "cost": "9"}],
+        "settings": {"home_location_id": "home"},
+    }
+    travel = analyze([shift("a", 0, "09:00", "12:00", location_id="gym")], **plan)
+    assert travel["earnings"]["travel"]["cost"] == "18.00"

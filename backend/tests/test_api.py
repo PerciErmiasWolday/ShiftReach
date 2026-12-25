@@ -131,3 +131,12 @@ def test_step_free_ride_home_says_what_it_does_not_know(client: TestClient) -> N
     dock = BODY | {"home_place_id": DOCK, "work_place_id": PARK, "step_free": True}
     notes = client.post("/api/v1/shifts/ride-home", json=dock).json()["notes"]
     assert any("Island Dock: the agency does not say" in n for n in notes)
+
+
+def test_a_plan_that_is_refused_says_which_part_to_fix(client: TestClient) -> None:
+    plan = {"goals": [{"id": "g", "period": "week", "amount": "0"}]}
+    reply = client.post("/api/v1/schedule/analyze", json={"plan": plan, "start": "2027-01-04"})
+    assert reply.status_code == 422
+    assert reply.json()["message"] == (
+        "A goal has an answer that cannot be used. Change or delete it under Earnings."
+    )

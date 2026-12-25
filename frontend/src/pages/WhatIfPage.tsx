@@ -125,6 +125,7 @@ function ChangeForm({ items, onAdd }: { items: Item[]; onAdd: (change: WhatIf) =
   const [from, setFrom] = useState('')
   const [role, setRole] = useState('')
   const [amount, setAmount] = useState('')
+  const samePlace = type === 'trip' && from !== '' && from === place
   const roles = plan.employers.flatMap((e) => e.roles.map((r) => ({ job: e, role: r })))
   const usable = items.filter((i) => (type === 'accept' ? !i.firm : i.firm))
   const onItem = type === 'accept' || type === 'drop' || type === 'late' || type === 'move'
@@ -137,8 +138,8 @@ function ChangeForm({ items, onAdd }: { items: Item[]; onAdd: (change: WhatIf) =
       const found = roles.find((r) => r.role.id === role)
       if (found) onAdd({ type, employer_id: found.job.id, role_id: role, hourly: amount })
     } else if (type === 'trip') {
-      if (from !== place)
-        onAdd({ type, from, to: place, minutes: minutes ?? 0, cost: amount || null })
+      if (samePlace) return
+      onAdd({ type, from, to: place, minutes: minutes ?? 0, cost: amount || null })
     } else if (on) {
       if (type === 'late') onAdd({ type, ...on, minutes: minutes ?? 0 })
       else if (type === 'move') onAdd({ type, ...on, location_id: place })
@@ -247,6 +248,11 @@ function ChangeForm({ items, onAdd }: { items: Item[]; onAdd: (change: WhatIf) =
         <Field label="Cost">
           <MoneyInput unit="a trip" value={amount} onChange={setAmount} />
         </Field>
+      )}
+      {samePlace && (
+        <p role="alert" className="font-medium md:col-span-2">
+          Choose two different places.
+        </p>
       )}
       <button type="submit" className="btn w-fit">
         Try it

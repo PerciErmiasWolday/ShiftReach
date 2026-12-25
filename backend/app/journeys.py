@@ -99,7 +99,7 @@ class Router:
                 latest=-time + span,
                 barred=self.barred,
             )
-            return [[_flip(leg) for leg in _legs(f)] for f in found]
+            return [_walk_at_once([_flip(leg) for leg in _legs(f)]) for f in found]
         found = search(
             self._layers(time, time + span, backwards=False),
             self.walks,
@@ -231,6 +231,16 @@ def _rides(legs: list[RawLeg]) -> int:
 def _flip(leg: RawLeg) -> RawLeg:
     trip, a, b, departs, arrives = leg
     return trip, b, a, -arrives, -departs
+
+
+def _walk_at_once(legs: list[RawLeg]) -> list[RawLeg]:
+    """Searching backwards puts a walk between two vehicles as late as possible, which looks as if
+    there were no time to spare. Start it on getting off, so the spare time shows as waiting."""
+    for i in range(1, len(legs) - 1):
+        trip, a, b, departs, arrives = legs[i]
+        if trip is None:
+            legs[i] = (trip, a, b, legs[i - 1][4], legs[i - 1][4] + arrives - departs)
+    return legs
 
 
 def _legs(found: Found) -> list[RawLeg]:

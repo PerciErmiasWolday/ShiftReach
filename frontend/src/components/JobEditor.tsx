@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { chicagoToday } from '../format'
-import { JOB_COLORS } from '../planner/display'
+import { JOB_COLORS, NOT_BLANK } from '../planner/display'
 import { newRole } from '../planner/drafts'
 import { deleteEmployer, saveEmployer } from '../planner/edit'
 import { update, usePlanner } from '../planner/store'
@@ -46,6 +46,7 @@ export function JobEditor({ job, onClose }: { job: Employer; onClose: () => void
               className="field"
               required
               maxLength={120}
+              {...NOT_BLANK}
               value={e.name}
               onChange={(event) => setE({ ...e, name: event.target.value })}
             />
@@ -122,6 +123,7 @@ export function JobEditor({ job, onClose }: { job: Employer; onClose: () => void
                     className="field"
                     required
                     maxLength={120}
+                    {...NOT_BLANK}
                     value={r.name}
                     onChange={(event) => setRole(r.id, { name: event.target.value })}
                   />

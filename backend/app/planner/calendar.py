@@ -95,12 +95,17 @@ def expand(plan: Plan, first: date, last: date) -> list[Occurrence]:
         while day <= last:
             if happens_on(c, day):
                 end_day = day if c.end > c.start else day + ONE_DAY
+                start, end = to_utc(day, c.start, tz), to_utc(end_day, c.end, tz)
+                if end <= start:
+                    # 2:30 to 3:00 on the night the clocks jump from 2:00 to 3:00. The start moves
+                    # past the end, so keep the length that was typed instead of losing the item.
+                    end = start + (datetime.combine(day, c.end) - datetime.combine(day, c.start))
                 found.append(
                     Occurrence(
                         commitment=c,
                         date=day,
-                        start=to_utc(day, c.start, tz),
-                        end=to_utc(end_day, c.end, tz),
+                        start=start,
+                        end=end,
                         employer=employers.get(c.employer_id or "") if is_shift else None,
                         role=roles.get((c.employer_id or "", c.role_id or ""))
                         if is_shift

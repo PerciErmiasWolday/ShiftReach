@@ -26,7 +26,8 @@ class Trip:
 
     @property
     def minutes(self) -> int:
-        return int((self.arrive - self.leave).total_seconds() // 60)
+        """As a reader would count them from the two clock times shown, which have no seconds."""
+        return int(self.arrive.timestamp() // 60 - self.leave.timestamp() // 60)
 
 
 class NoTrip(Enum):

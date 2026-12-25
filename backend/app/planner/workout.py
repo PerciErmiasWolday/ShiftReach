@@ -19,6 +19,7 @@ from app.planner.conflicts import (
     check_travel,
     check_vehicles,
     find_overlaps,
+    only_rivals,
 )
 from app.planner.earnings import Earnings, summarize
 from app.planner.models import Plan
@@ -85,6 +86,12 @@ def work_out(plan: Plan, start: date, days: int, conn: sqlite3.Connection | None
         inside=inside,
         conflicts=conflicts,
         journeys=journeys,
-        earnings=summarize(inside, cannot_attend(everything, conflicts), dates, tz),
+        earnings=summarize(
+            inside,
+            cannot_attend(everything, conflicts),
+            dates,
+            tz,
+            only_rivals(everything, conflicts),
+        ),
         travel=work_travel(confirmed, {o.key: o for o in firm}, plan, set(dates)),
     )

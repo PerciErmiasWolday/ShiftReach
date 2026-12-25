@@ -8,9 +8,9 @@ import { useOutlook } from '../planner/useAnalysis'
 import { Field, MoneyInput } from './Field'
 
 const PERIOD_NAMES = {
-  week: 'this week',
-  month: 'this month',
-  pay_period: 'this pay period',
+  week: 'a week',
+  month: 'a month',
+  pay_period: 'a pay period',
 }
 
 /** One goal: how far along, and what it would still take. */
@@ -74,9 +74,10 @@ export function GoalProgress({ goal, result }: { goal: Goal; result: Outlook['go
   )
 }
 
-export function Goals() {
+/** Progress in the week, month or pay period that `date` falls in. */
+export function Goals({ date }: { date: string }) {
   const { plan } = usePlanner()
-  const outlook = useOutlook()
+  const outlook = useOutlook(date)
   const [amount, setAmount] = useState('')
   const [period, setPeriod] = useState('week')
   const [afterTravel, setAfterTravel] = useState(false)
@@ -122,7 +123,7 @@ export function Goals() {
         }}
       >
         <Field label="I want to earn">
-          <MoneyInput required unit="" value={amount} onChange={setAmount} />
+          <MoneyInput required positive digits={6} unit="" value={amount} onChange={setAmount} />
         </Field>
         <Field label="Every">
           <select

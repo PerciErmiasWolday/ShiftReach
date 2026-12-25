@@ -18,7 +18,7 @@ export function Field({
   )
 }
 
-/** Whole minutes. An empty box means "not set" and is reported as null. */
+/** Whole minutes from 0 to `max`. An empty box means "not set" and is reported as null. */
 export function MinutesInput({
   value,
   onChange,
@@ -43,7 +43,11 @@ export function MinutesInput({
         placeholder={placeholder?.toString()}
         value={value ?? ''}
         onChange={(event) =>
-          onChange(event.target.value === '' ? null : Math.round(event.target.valueAsNumber))
+          onChange(
+            event.target.value === ''
+              ? null
+              : Math.min(Math.max(0, Math.round(event.target.valueAsNumber)), max),
+          )
         }
       />
       min
@@ -51,6 +55,8 @@ export function MinutesInput({
   )
 }
 
+/** `digits` before the decimal point: 4 for a rate, 6 for a whole pay cheque. The server has the
+ * same limits, and turns down everything if one amount is outside them. */
 export function MoneyInput({
   value,
   onChange,
@@ -58,9 +64,13 @@ export function MoneyInput({
   placeholder,
   label,
   unit = 'an hour',
+  digits = 4,
+  positive = false,
 }: {
   value: string
   unit?: string
+  digits?: number
+  positive?: boolean
   onChange: (amount: string) => void
   required?: boolean
   placeholder?: string
@@ -73,8 +83,8 @@ export function MoneyInput({
         type="text"
         inputMode="decimal"
         className="field w-28"
-        pattern="\d{1,6}(\.\d{1,2})?"
-        title="An amount like 17.50"
+        pattern={`${positive ? '(?=.*[1-9])' : ''}\\d{1,${digits}}(\\.\\d{1,2})?`}
+        title={`An amount like 17.50${positive ? ', more than zero' : ''}`}
         aria-label={label}
         required={required}
         placeholder={placeholder}

@@ -52,7 +52,7 @@ def work_travel(
             continue
         if j.trip is None:
             total.unknown_trips += 1
-        elif j.trip.minutes:
+        elif j.trip.minutes or j.from_location != j.to_location:
             total.trips += 1
             total.minutes += j.trip.minutes
             cost = price(j, plan)

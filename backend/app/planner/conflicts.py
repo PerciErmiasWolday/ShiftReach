@@ -11,13 +11,15 @@ from itertools import pairwise
 from typing import Literal
 
 from app.planner.calendar import Occurrence
-from app.planner.models import Plan
+from app.planner.models import Plan, Way
 from app.planner.travel import NoTrip, TravelFinder, Trip
 
 # After a gap this long we assume the user went home, so the next journey starts there.
 GOES_HOME_AFTER = timedelta(hours=8)
 # Standing at a stop for longer than this on the way home is not a real way home.
 LONGEST_WAIT = timedelta(minutes=60)
+
+VEHICLES: dict[Way, str] = {"car": "drive", "bike": "cycle"}
 
 ConflictType = Literal[
     "OVERLAP",
@@ -85,6 +87,15 @@ def cannot_attend(items: list[Occurrence], conflicts: list[Conflict]) -> set[str
                 continue
             doubtful |= keys if keys <= firm else keys - firm
     return doubtful
+
+
+def only_rivals(items: list[Occurrence], conflicts: list[Conflict]) -> set[str]:
+    """Optional shifts that clash with other optional shifts and nothing else. Not all of them can
+    be worked, but one could be."""
+    optional = {o.key for o in items if not o.firm}
+    blocking = [set(c.keys) for c in conflicts if c.severity == "blocking"]
+    rivals = {k for keys in blocking if len(keys) > 1 and keys <= optional for k in keys}
+    return rivals - {k for keys in blocking if len(keys) == 1 or keys - optional for k in keys}
 
 
 def _minutes(span: timedelta) -> int:
@@ -235,6 +246,19 @@ def check_travel(
     return conflicts, journeys
 
 
+def move_vehicle(parked: str | None, way: Way, journey: Journey) -> tuple[str | None, bool]:
+    """Where the car or bike is after a trip, and whether the trip needed it while it was elsewhere.
+    `parked` is None when nobody knows."""
+    trip = journey.trip
+    if trip is None or journey.from_location == journey.to_location:
+        return parked, False
+    if trip.way == way:
+        return journey.to_location, parked not in (None, journey.from_location)
+    if trip.source == "your_estimate" and trip.way is None and parked == journey.from_location:
+        return None, False  # they may have taken it, so say nothing until its place is certain
+    return parked, False
+
+
 def check_vehicles(journeys: list[Journey], plan: Plan) -> list[Conflict]:
     """A car or bike has to be where the trip starts. Follow each one through the week.
 
@@ -242,35 +266,32 @@ def check_vehicles(journeys: list[Journey], plan: Plan) -> list[Conflict]:
     """
     names = {p.id: p.name for p in plan.locations}
     trips = sorted(
-        ((j, j.trip) for j in journeys if j.trip and j.from_location != j.to_location),
-        key=lambda pair: pair[1].leave,
+        ((j, j.trip.leave) for j in journeys if j.trip and j.from_location != j.to_location),
+        key=lambda pair: pair[1],
     )
     found = []
-    for way, noun, verb in (("car", "car", "drive"), ("bike", "bike", "cycle")):
+    for way, verb in VEHICLES.items():
         parked = plan.settings.home_location_id  # None: not known
-        for j, trip in trips:
-            if trip.way == way:
-                if parked not in (None, j.from_location):
-                    found.append(
-                        Conflict(
-                            type="VEHICLE_ELSEWHERE",
-                            severity="warning",
-                            keys=tuple(k for k in (j.from_key, j.to_key) if k),
-                            summary=f"You {verb} from {names[j.from_location]} to "
-                            f"{names[j.to_location]}, but your {noun} is at {names[parked or '']}.",
-                            available_minutes=0,
-                            required_minutes=None,
-                            from_location=j.from_location,
-                            to_location=j.to_location,
-                            suggestions=[
-                                f"Take the {noun} on the trips before, or go another way this time."
-                            ],
-                        )
+        for j, _ in trips:
+            before = parked
+            parked, elsewhere = move_vehicle(parked, way, j)
+            if elsewhere:
+                found.append(
+                    Conflict(
+                        type="VEHICLE_ELSEWHERE",
+                        severity="warning",
+                        keys=tuple(k for k in (j.from_key, j.to_key) if k),
+                        summary=f"You {verb} from {names[j.from_location]} to "
+                        f"{names[j.to_location]}, but your {way} is at {names[before or '']}.",
+                        available_minutes=0,
+                        required_minutes=None,
+                        from_location=j.from_location,
+                        to_location=j.to_location,
+                        suggestions=[
+                            f"Take the {way} on the trips before, or go another way this time."
+                        ],
                     )
-                parked = j.to_location
-            elif trip.source == "your_estimate" and trip.way is None:
-                # They may have taken it. Say nothing until its place is certain again.
-                parked = None if parked == j.from_location else parked
+                )
     return found
 
 

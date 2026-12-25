@@ -128,7 +128,13 @@ function Dashboard({ week }: { week: Week }) {
                 ['Paid hours', duration(pay.confirmed.minutes)],
                 [
                   'If you also take the optional shifts that fit',
-                  pay.optional.minutes ? `+${money(pay.optional.gross)}` : 'None offered',
+                  pay.optional.minutes
+                    ? `+${money(pay.optional.gross)}`
+                    : pay.optional_rivals
+                      ? 'You have to choose'
+                      : pay.optional_that_do_not_fit
+                        ? 'None fit'
+                        : 'None offered',
                 ],
               ].map(([label, value]) => (
                 <div
@@ -140,6 +146,14 @@ function Dashboard({ week }: { week: Week }) {
                 </div>
               ))}
             </dl>
+            {pay.optional_rivals > 0 && (
+              <p className="mt-3">
+                {pay.optional_rivals} optional shifts clash only with each other.{' '}
+                <Link to="/optimize" className="text-link">
+                  See which to take
+                </Link>
+              </p>
+            )}
             {goals.map(([goal, result]) => (
               <div key={goal.id} className="mt-5 max-w-2xl">
                 <GoalProgress goal={goal} result={result} />

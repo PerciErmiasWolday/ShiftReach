@@ -167,7 +167,7 @@ class OptionOut(BaseModel):
     priorities: list[Priority]  # which priorities lead to this schedule
     take: list[str]
     earnings: EarningsOut
-    conflicts: list[ConflictOut]
+    conflicts: list[ConflictOut]  # that these shifts bring with them
     added_gross: Decimal
     added_minutes: int
     added_travel_minutes: int
@@ -214,7 +214,11 @@ def optimize(body: OptimizeIn) -> OptimizeOut:
             options.append(
                 OptionOut(
                     priorities=reasons, take=list(taken), earnings=earnings_out(result, plan),
-                    conflicts=_conflicts(result), added_gross=pay.gross - before.gross,
+                    conflicts=[
+                        ConflictOut.model_validate(c, from_attributes=True)
+                        for c in search.brings(taken)
+                    ],
+                    added_gross=pay.gross - before.gross,
                     added_minutes=pay.minutes - before.minutes,
                     added_travel_minutes=result.travel.minutes - now.travel.minutes,
                     added_travel_cost=result.travel.cost - now.travel.cost,

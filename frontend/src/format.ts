@@ -82,8 +82,9 @@ export function minuteLabel(minute: number) {
   return `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, '0')}` : ''} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
+/** Counted between the clock times as shown, which leave out the seconds. */
 export const minutesBetween = (start: string, end: string) =>
-  Math.round((Date.parse(end) - Date.parse(start)) / 60_000)
+  Math.floor(Date.parse(end) / 60_000) - Math.floor(Date.parse(start) / 60_000)
 
 /** "16:30:00" as "4:30 PM". For clock times that are not tied to an instant. */
 export const clockText = (time: string) => {

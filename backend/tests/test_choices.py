@@ -334,6 +334,71 @@ def test_offers_for_days_that_have_passed_are_ignored() -> None:
     assert len(choose(ABC, today=day(0))["offers"]) == 3
 
 
+def trip(a: str, b: str, minutes: int, **more: Any) -> dict[str, Any]:
+    return {"from_id": a, "to_id": b, "minutes": minutes, **more}
+
+
+AT_HOME = {"locations": PLACES, "settings": {"home_location_id": "home"}}
+
+
+def test_the_car_has_to_be_there() -> None:
+    """The offer is best reached by car from the gym, but the car stayed at home."""
+    times = [trip("home", "gym", 20, way="shared_ride"), trip("gym", "library", 10, way="car"),
+             trip("home", "library", 15, way="car")]  # fmt: skip
+    today = [shift("a", 1, "09:00", "12:00", location_id="gym")]
+    after = offer("b", 1, "13:00", "16:00", location_id="library")
+    result = choose(make([*today, after], travel_times=times, **AT_HOME))
+    assert result["options"][0]["take"] == []
+    assert "your car is at" in result["left_out"][0]["reason"]
+    # On a day that starts at home it can be driven to.
+    other_day = offer("b", 3, "13:00", "16:00", location_id="library")
+    result = choose(make([*today, other_day], travel_times=times, **AT_HOME))
+    assert len(result["options"][0]["take"]) == 1
+
+
+def test_a_small_shift_that_strands_the_car_does_not_win() -> None:
+    """Taking the first offer leaves the car at the gym, out of reach for the last, better one.
+    Both ways of getting to Tuesday look the same except for where the car is."""
+    times = [trip("home", "gym", 20, way="car"), trip("gym", "library", 10, way="walk"),
+             trip("home", "library", 30, way="shared_ride")]  # fmt: skip
+    result = choose(
+        make(
+            [
+                offer("a", 0, "09:00", "10:00", location_id="gym", id="strands"),
+                shift("a", 0, "11:00", "12:00", location_id="library"),
+                offer("a", 1, "08:00", "09:00", id="anywhere"),
+                offer("a", 2, "09:00", "17:00", location_id="gym", id="better"),
+            ],
+            travel_times=times,
+            **AT_HOME,
+        )
+    )
+    assert [k.split(":")[0] for k in result["options"][0]["take"]] == ["anywhere", "better"]
+
+
+def test_losing_money_more_slowly_is_not_a_better_hourly_rate() -> None:
+    times = [trip("home", "gym", 0, cost="90")]
+    week = [
+        shift("a", 0, "09:00", "10:00", location_id="gym"),  # earns 20, costs 180 to reach
+        offer("a", 1, "09:00", "17:00", location_id="gym"),  # earns 160, costs 180
+    ]
+    result = choose(make(week, travel_times=times, **AT_HOME), priority="hourly")
+    assert result["options"][0]["take"] == []
+
+
+def test_warnings_that_come_with_a_choice_are_reported() -> None:
+    times = [trip("gym", "library", 25)]
+    week = [
+        shift("a", 0, "09:00", "12:00", location_id="gym"),
+        offer("b", 0, "12:30", "15:00", location_id="library"),
+        shift("a", 1, "09:00", "12:00", location_id="gym"),
+        event("class", 1, "12:30", "13:00", location_id="library"),  # tight already
+    ]
+    (option, *_) = choose(make(week, travel_times=times, locations=PLACES))["options"]
+    assert [c["type"] for c in option["conflicts"]] == ["LIMITED_BUFFER"]
+    assert option["conflicts"][0]["keys"][1].startswith("b-0")
+
+
 def test_no_offers() -> None:
     result = choose(make([shift("a", 0, "09:00", "10:00")]))
     assert result["options"][0]["take"] == [] and result["best_single"] is None
@@ -342,23 +407,27 @@ def test_no_offers() -> None:
 CLOCKS = st.integers(12, 46)  # half hours, 06:00 to 23:00
 ITEMS = st.lists(
     st.tuples(
-        st.sampled_from("abc"), st.integers(0, 2), CLOCKS, st.integers(2, 12),
-        st.sampled_from(["home", "gym", "library", None]), st.booleans(), st.booleans(),
+        # Crowded on purpose, with short shifts and mostly offers, so that the choices interact.
+        st.sampled_from("abc"), st.sampled_from([0, 0, 0, 1, 2]), CLOCKS, st.integers(1, 9),
+        st.sampled_from(["home", "gym", "gym", "library", "library", None]),
+        st.sampled_from([True, True, False]), st.booleans(),
     ),
-    min_size=1, max_size=9,
+    min_size=2, max_size=8,
 )  # fmt: skip
 MINUTES = st.integers(0, 24).map(lambda n: n * 5)
 
 
-@settings(max_examples=150, deadline=None)
+@settings(max_examples=400, deadline=None)
 @given(
     ITEMS, st.tuples(MINUTES, MINUTES, MINUTES), st.sampled_from([None, 480, 900]),
     st.sampled_from([None, 600]), st.booleans(),
     st.sampled_from(["pay", "after_travel", "hourly", "goal", "employer"]),
+    st.tuples(*[st.sampled_from([None, "car", "bike", "shared_ride"])] * 3),
+    st.sampled_from([0, 0, 90]),  # sometimes a trip costs more than the shift pays
 )  # fmt: skip
 def test_the_optimizer_matches_trying_everything(
     items: list[Any], trips: tuple[int, int, int], limit: int | None, rest: int | None,
-    has_home: bool, priority: Priority,
+    has_home: bool, priority: Priority, ways: tuple[Any, ...], ride: int,
 ) -> None:  # fmt: skip
     """The oracle: every combination, judged by the planner itself and not by the optimizer."""
     commitments = []
@@ -374,8 +443,8 @@ def test_the_optimizer_matches_trying_everything(
             "commitments": commitments,
             "locations": PLACES,
             "travel_times": [
-                {"from_id": a, "to_id": b, "minutes": m, "cost": m // 10}
-                for (a, b), m in zip(pairs, trips, strict=True)
+                {"from_id": a, "to_id": b, "minutes": m, "cost": m // 10 + ride, "way": way}
+                for (a, b), m, way in zip(pairs, trips, ways, strict=True)
             ],
             "settings": {
                 "home_location_id": "home" if has_home else None,
@@ -388,7 +457,8 @@ def test_the_optimizer_matches_trying_everything(
 
     def blocking(p: Plan) -> set[str]:
         found = work_out(p, START, 7, None).conflicts
-        return {c.id for c in found if c.severity == "blocking" or c.type == "SHORT_REST"}
+        reasons = ("SHORT_REST", "VEHICLE_ELSEWHERE")
+        return {c.id for c in found if c.severity == "blocking" or c.type in reasons}
 
     def judge(taken: tuple[str, ...]) -> tuple[Any, ...] | None:
         ids = {k.split(":")[0] for k in taken}
@@ -411,7 +481,7 @@ def test_the_optimizer_matches_trying_everything(
         if priority == "after_travel":
             return (net,)
         if priority == "hourly":
-            return (net / busy if busy else Decimal(0),)
+            return (net / busy if busy and net > 0 else net,)
         if priority == "goal":
             return (1, -busy) if pay.gross >= target else (0, pay.gross)
         favoured = result.earnings.by_employer.get("b")

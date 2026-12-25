@@ -171,6 +171,11 @@ function TimesForm({
         if (r.start !== r.end) onSave(r)
       }}
     >
+      {r.start !== '' && r.start === r.end && (
+        <p role="alert" className="mb-3 font-medium">
+          The two times are the same.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Field label="Clocked in">
           <input
@@ -378,7 +383,7 @@ function PayStubs() {
           <HoursInput max={999} value={minutes} onChange={setMinutes} />
         </Field>
         <Field label="Pay before tax on the stub">
-          <MoneyInput unit="" value={gross} onChange={setGross} />
+          <MoneyInput digits={6} unit="" value={gross} onChange={setGross} />
         </Field>
         <button type="submit" className="btn-small h-[3.25rem] w-fit">
           Compare

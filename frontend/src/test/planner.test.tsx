@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
-import { addDays, money, weekStart } from '../format'
+import { addDays, chicagoToday, minutesBetween, money, weekStart } from '../format'
+import { rateOn } from '../planner/drafts'
 import { deleteEmployer, deleteLocation, saveOneDate, setTravel } from '../planner/edit'
 import { layOut } from '../planner/layout'
 import { samplePlan } from '../planner/sample'
@@ -44,6 +45,7 @@ function fakeAnalysis(plan: Plan, start: string, days: number): Analysis {
       optional: none,
       clashing: none,
       optional_that_do_not_fit: 0,
+      optional_rivals: 0,
       shifts_without_rate: 0,
       confirmed_shifts: items.length,
       by_day: dates.map(() => none),
@@ -254,4 +256,96 @@ test('a schedule saved before transit stops existed still opens', () => {
     { id: 'gym', name: 'Gym', place_id: null, stop_name: null, walk_minutes: 5 },
   ])
   expect(plan.settings.max_transfers).toBe(2)
+})
+
+/** One bad value makes the server turn down the whole plan, so none may be saved. */
+test('answers the server would refuse are never saved', async () => {
+  const user = userEvent.setup()
+  const jobs = show('/jobs')
+  await user.click(screen.getByRole('button', { name: 'Add a job' }))
+  await user.type(screen.getByLabelText('Employer'), '   ')
+  await user.type(screen.getByLabelText('Role'), 'Assistant')
+  await user.click(screen.getByRole('button', { name: 'Save job' }))
+  expect(localStorage.getItem(KEY)).toBeNull()
+  await user.type(screen.getByLabelText('Employer'), 'Library')
+  await user.type(screen.getByLabelText('Hourly rate'), '50000')
+  await user.click(screen.getByRole('button', { name: 'Save job' }))
+  expect(localStorage.getItem(KEY)).toBeNull()
+  await user.clear(screen.getByLabelText('Hourly rate'))
+  await user.type(screen.getByLabelText('Hourly rate'), '16.50')
+  await user.click(screen.getByRole('button', { name: 'Save job' }))
+  expect(stored().employers[0]?.name).toBe('Library')
+  jobs.unmount()
+
+  const earnings = show('/earnings')
+  await user.type(await screen.findByLabelText(/^I want to earn/), '0')
+  await user.click(screen.getByRole('button', { name: 'Add goal' }))
+  expect(stored().goals).toHaveLength(0)
+  await user.type(screen.getByLabelText(/^I want to earn/), '.50')
+  await user.click(screen.getByRole('button', { name: 'Add goal' }))
+  expect(stored().goals[0]?.amount).toBe('0.50')
+  earnings.unmount()
+
+  show('/settings')
+  const spare = await screen.findByRole('spinbutton', { name: /^Time to spare/ })
+  fireEvent.change(spare, { target: { value: '-5' } })
+  expect(stored().settings.buffer_minutes).toBe(0)
+  fireEvent.change(spare, { target: { value: '9999' } })
+  expect(stored().settings.buffer_minutes).toBe(240)
+})
+
+test('goals follow the week on screen', async () => {
+  const user = userEvent.setup()
+  const asked: string[] = []
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    if (url.includes('/earnings/outlook'))
+      asked.push((JSON.parse(String(init?.body)) as { today: string }).today)
+    return answer(url, init)
+  })
+  const goal = { id: 'g', period: 'week', amount: '100', employer_id: null, after_travel: false }
+  localStorage.setItem(
+    KEY,
+    JSON.stringify({ version: 1, plan: { ...emptyPlan, goals: [goal] }, week_starts: 'monday' }),
+  )
+  reload()
+  show('/earnings')
+  const today = chicagoToday()
+  await waitFor(() => expect(asked).toEqual([today]))
+  await user.click(screen.getByRole('button', { name: 'Next week' }))
+  await waitFor(() => expect(asked).toEqual([today, addDays(weekStart(today, 'monday'), 7)]))
+})
+
+test('the usual rate is the one that applies on the day', () => {
+  const role = {
+    id: 'r',
+    name: 'Main',
+    break_minutes: 0,
+    preparation_minutes: 0,
+    closing_minutes: 0,
+    rates: [
+      { hourly: '20', effective_from: '2027-06-01' },
+      { hourly: '16', effective_from: null },
+    ],
+  }
+  expect(rateOn(role, '2027-05-31')?.hourly).toBe('16')
+  expect(rateOn(role, '2027-06-01')?.hourly).toBe('20')
+})
+
+test('a length agrees with the clock times beside it', () => {
+  // Shown as 8:30 to 8:51.
+  expect(minutesBetween('2027-01-04T14:30:00Z', '2027-01-04T14:51:40Z')).toBe(21)
+})
+
+test('a what-if between one place and itself says what is wrong', async () => {
+  const user = userEvent.setup()
+  const plan = samplePlan(MONDAY)
+  localStorage.setItem(KEY, JSON.stringify({ version: 1, plan, week_starts: 'monday' }))
+  reload()
+  show('/what-if')
+  await user.selectOptions(await screen.findByLabelText('What if'), 'trip')
+  const place = plan.locations[0]?.id ?? ''
+  await user.selectOptions(screen.getByLabelText('From'), place)
+  await user.selectOptions(screen.getByLabelText('To'), place)
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose two different places.')
 })

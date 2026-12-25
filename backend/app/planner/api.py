@@ -111,6 +111,7 @@ class EarningsOut(BaseModel):
     optional: TallyOut
     clashing: TallyOut
     optional_that_do_not_fit: int
+    optional_rivals: int  # clash only with each other
     shifts_without_rate: int
     confirmed_shifts: int
     by_day: list[TallyOut]
@@ -147,6 +148,7 @@ def earnings_out(result: WorkOut, plan: Plan) -> EarningsOut:
         optional=_tally(pay.optional),
         clashing=_tally(pay.clashing),
         optional_that_do_not_fit=pay.optional_that_do_not_fit,
+        optional_rivals=pay.optional_rivals,
         shifts_without_rate=pay.shifts_without_rate,
         confirmed_shifts=pay.confirmed_shifts,
         by_day=[_tally(pay.by_day[d]) for d in result.dates],
