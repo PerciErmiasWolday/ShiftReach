@@ -245,6 +245,108 @@ byte-for-byte equal.
 **Exercise.** Do the same for the event's place: if the calendar's location text maps to one of your
 places, offer to change the place too.
 
+# Pay after travel, goals and pay stubs
+
+## 16. What an hour really earns: `work_travel`, `hourly_after_travel`
+
+**Naive approach.** Compare hourly rates. A $20 job an hour away looks better than an $18 job next door.
+
+**What we do.** Count all the time and money the work takes:
+
+    (pay − travel cost) ÷ (paid hours + travel hours)
+    ($672.50 − $32.00) ÷ (32 h + 7 h) = $16.42
+
+Each trip counts once. Home → gym → library → home is three trips, although two shifts each "need" a
+trip there and back. That is why travel is added up over journeys, not over shifts.
+
+**Money.** `Decimal`, never `float`, and rounding once at the end. `0.1 + 0.2` as floats is not `0.3`.
+
+**Exercise.** Show the same figure per job. Decide who pays for the trip from the gym to the library,
+and write down why.
+
+## 17. Which pay period is this: `pay_period_of`
+
+Two-week periods starting Jan 1. Which one contains Dec 31?
+
+    days since the start = −1
+    −1 // 14 = −1   →   first day = Jan 1 − 14 days = Dec 18
+
+`//` rounds *down*, so dates before the start work with no special case. `int(-1 / 14)` rounds towards
+zero and gives the wrong period. O(1), and no list of periods is needed.
+
+**Exercise.** A job pays on the Friday after each period ends. Write `payday_of(day, rule)`.
+
+## 18. Planned, worked, paid: `reconcile`
+
+Records are put in a dictionary with the composite key `(commitment id, date)`. For each planned shift
+in the period, one lookup finds what really happened. If nothing was recorded, the planned times are
+used and the page says so. Records left over at the end belong to shifts since deleted from the plan;
+they were still worked, so they still count.
+
+**Cost.** O(shifts + records). Comparing every shift with every record would be O(shifts × records).
+
+**Edge cases.** An overnight shift can straddle two periods, so pay is split by day first. A record
+keeps the rate from the day it was made.
+
+# Choosing shifts
+
+## 19. Which optional shifts to take: `Optimizer.best`
+
+**Input.** Fixed commitments, and optional shifts to accept or leave. **Output.** The best set that
+causes no new clash and breaks no limit you set.
+
+**Naive approach 1: take the best paid first.**
+
+| Shift | Time | Pay |
+|---|---|---|
+| A | 9–13 | 4 h × $22 = $88 |
+| B | 11–17 | 6 h × $18 = $108 |
+| C | 14–18 | 4 h × $20 = $80 |
+
+B pays most, and it blocks both others: $108. Taking A and C gives **$168**. Taking the highest *hourly
+rate* first works here, but fails when one short, well-paid shift blocks a long one.
+
+**Naive approach 2: try every combination.** Always right, but n offers have 2ⁿ combinations. 10 offers
+is 1,024. 21 offers is 2,097,152, each needing a full check of the week.
+
+**The classic answer** is *weighted interval scheduling*, a dynamic program. Sort by end time. For each
+shift, the best total is the larger of two numbers: leave it (the best so far), or take it (its pay plus
+the best total from before it starts). With binary search that is O(n log n).
+
+**Why that is not enough here.** Whether you can take a shift also depends on where you are coming from.
+So one "best so far" is kept for each *situation*: where you were last, the last shift (for rest), the
+last offer taken, and any online commitments to fit a trip around. We call each partial schedule a
+**label**.
+
+    for each commitment, in time order:
+        for each label: also try attending it (if the trip, the rest and the hours allow)
+        in each situation, drop labels that another label matches or beats
+
+**When may a label be dropped?** When another in the same situation is at least as good *in everything
+that can still matter*. For the most pay, that is pay. With an hours limit, hours matter too: $100 in
+5 h and $110 in 8 h must both survive, because the first leaves room for more. For pay per hour, money
+and time are both kept, because a ratio cannot be built up step by step. This is Pareto dominance,
+the idea RAPTOR uses for arrival time and number of rides.
+
+**Cost.** O(n × L²) at worst, for L labels in a situation. L is small in practice, but limits and pay per
+hour can make it grow. Above 4,000 labels the search keeps the best and the page says the answer may
+not be the very best.
+
+**How it is tested.** Trying every combination is slow but obviously right, so it is the *oracle*. Random
+weeks of up to 9 commitments are solved both ways and must score the same for every priority. The oracle
+judges with the planner itself, not with the optimizer's code.
+
+A test that never fails proves little, so four bugs were planted on purpose. Random weeks caught three.
+The fourth, forgetting where you were after a shift with no place, was too rare to appear by chance and
+now has a test of its own.
+
+**Exercises.**
+
+1. Write weighted interval scheduling for A, B and C with a list and `bisect`. Check it against every
+   combination.
+2. Remove `last_shift` from `Label.situation`. Predict which test fails, then run them.
+3. Add a priority "fewest days worked, reaching my target". What must a label remember?
+
 ## Functions Perci Should Be Able to Implement Independently
 
 Delete the body, keep the tests, and make them pass again. Easiest first:
@@ -263,3 +365,7 @@ Delete the body, keep the tests, and make them pass again. Easiest first:
 12. `without_overtaking`: a greedy grouping, like `layOut`
 13. `_follow`: write the four-row table as conditions
 14. `_ride`, then `search`: RAPTOR itself. Start with one line and one round
+15. `hourly_after_travel` and `pay_period_of`: a few lines each, and easy to get subtly wrong
+16. `reconcile`: a dictionary with a composite key
+17. `_undominated`: sort, then keep whatever nothing beats
+18. `Optimizer.best`: first without travel, rest or limits, then add one rule at a time

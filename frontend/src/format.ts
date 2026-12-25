@@ -55,6 +55,26 @@ export const weekdayOf = (isoDate: string) => (new Date(`${isoDate}T00:00:00Z`).
 export const weekStart = (isoDate: string, starts: 'monday' | 'sunday') =>
   addDays(isoDate, starts === 'monday' ? -weekdayOf(isoDate) : -((weekdayOf(isoDate) + 1) % 7))
 
+export const monthStart = (isoDate: string) => `${isoDate.slice(0, 7)}-01`
+export const daysInMonth = (isoDate: string) =>
+  new Date(Date.UTC(Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)), 0)).getUTCDate()
+export const monthLabel = (isoDate: string) =>
+  new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  })
+
+/** "+$20.00", "−$4.50" or "no change". The sign comes from the server's own number. */
+export const moneyChange = (amount: string) =>
+  Number(amount) === 0
+    ? 'no change'
+    : amount.startsWith('-')
+      ? `−${money(amount.slice(1))}`
+      : `+${money(amount)}`
+export const durationChange = (minutes: number) =>
+  minutes === 0 ? 'no change' : `${minutes < 0 ? '−' : '+'}${duration(Math.abs(minutes))}`
+
 /** Minutes after midnight as a short clock time: 540 is "9 AM", 570 is "9:30 AM". */
 export function minuteLabel(minute: number) {
   const hour = Math.floor(minute / 60) % 24

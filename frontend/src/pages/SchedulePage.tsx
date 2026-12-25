@@ -5,21 +5,27 @@ import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
 import { CommitmentEditor } from '../components/CommitmentEditor'
 import { ConflictList } from '../components/ConflictList'
+import { MonthGrid } from '../components/MonthGrid'
+import { MonthNav } from '../components/MonthNav'
 import { WeekGrid } from '../components/WeekGrid'
 import { WeekNav, type Week } from '../components/WeekNav'
-import { addDays, chicagoToday, duration, money } from '../format'
+import { addDays, chicagoToday, duration, money, monthStart } from '../format'
 import { JOB_COLORS } from '../planner/display'
 import { newCommitment, type Editing } from '../planner/drafts'
 import { usePlanner } from '../planner/store'
 import type { Item } from '../planner/types'
 import { useAnalysis } from '../planner/useAnalysis'
 
+const VIEW_NAMES = { week: 'Grid', list: 'List', month: 'Month' }
+
 export function SchedulePage({ week }: { week: Week }) {
   const { plan } = usePlanner()
   const analysis = useAnalysis(week.start)
   const data = analysis.data
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [view, setView] = useState<'week' | 'list'>(window.innerWidth < 1024 ? 'list' : 'week')
+  const [view, setView] = useState<'week' | 'list' | 'month'>(
+    window.innerWidth < 1024 ? 'list' : 'week',
+  )
 
   const open = (item: Item) => {
     const commitment = plan.commitments.find((c) => c.id === item.commitment_id)
@@ -27,6 +33,8 @@ export function SchedulePage({ week }: { week: Week }) {
   }
   const add = (date: string, start?: string) => setEditing(newCommitment(plan, date, start))
   const today = chicagoToday()
+  // A week can touch two months; its fourth day decides which one it belongs to.
+  const month = monthStart(addDays(week.start, 3))
   const inWeek = today >= week.start && today <= addDays(week.start, 6)
 
   return (
@@ -45,13 +53,17 @@ export function SchedulePage({ week }: { week: Week }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <div className="flex flex-wrap items-center">
-          <WeekNav {...week} />
+          {view === 'month' ? (
+            <MonthNav month={month} setStart={week.setStart} />
+          ) : (
+            <WeekNav {...week} />
+          )}
           <span role="status" className="px-2 text-soft">
             {analysis.isFetching && data ? 'Updating…' : ''}
           </span>
         </div>
         <div className="flex gap-0.5" role="group" aria-label="View">
-          {(['week', 'list'] as const).map((v) => (
+          {(['week', 'list', 'month'] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -59,7 +71,7 @@ export function SchedulePage({ week }: { week: Week }) {
               className={`min-h-11 px-4 font-semibold ${view === v ? 'bg-ink text-white' : 'bg-sky-pale hover:bg-sky'}`}
               onClick={() => setView(v)}
             >
-              {v === 'week' ? 'Grid' : 'List'}
+              {VIEW_NAMES[v]}
             </button>
           ))}
         </div>
@@ -71,7 +83,13 @@ export function SchedulePage({ week }: { week: Week }) {
         </div>
       )}
       {analysis.isPending && <p className="mt-6 text-lg">Working out your week…</p>}
-      {data && (
+      {view === 'month' && (
+        <div className="mt-6">
+          <h2 className="sr-only">Your month</h2>
+          <MonthGrid month={month} onOpen={open} />
+        </div>
+      )}
+      {data && view !== 'month' && (
         <>
           <dl className="mt-5 flex flex-wrap items-end gap-x-9 gap-y-3 border-t-4 border-ink pt-3">
             <div>

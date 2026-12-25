@@ -1,4 +1,12 @@
-import type { Analysis, Plan, ImportPreview } from './planner/types'
+import type {
+  Analysis,
+  Comparison,
+  ImportPreview,
+  Outlook,
+  Plan,
+  Priority,
+  Recommendation,
+} from './planner/types'
 
 /** Types mirror the Pydantic models in backend/app/main.py. */
 
@@ -175,3 +183,24 @@ export const previewImport = (question: ImportQuestion) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(question),
   })
+
+const post = <T>(path: string, body: unknown) =>
+  request<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+export const getOutlook = (plan: Plan, today: string, week_starts: string) =>
+  post<Outlook>('/earnings/outlook', { plan, today, week_starts })
+export interface OptimizeQuestion {
+  plan: Plan
+  start: string
+  priority: Priority
+  target: string | null
+  employer_id: string | null
+  today: string
+}
+export const chooseShifts = (question: OptimizeQuestion) =>
+  post<Recommendation>('/schedule/optimize', question)
+export const compareWeeks = (before: Plan, after: Plan, start: string) =>
+  post<Comparison>('/schedule/compare', { before, after, start })

@@ -7,6 +7,7 @@ Two questions, asked of occurrences sorted by start time:
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from itertools import pairwise
 from typing import Literal
 
 from app.planner.calendar import Occurrence
@@ -25,6 +26,7 @@ ConflictType = Literal[
     "LIMITED_BUFFER",
     "UNKNOWN_TRAVEL",
     "NO_TRANSPORTATION",
+    "SHORT_REST",
 ]
 Severity = Literal["blocking", "warning", "unknown"]
 
@@ -172,7 +174,7 @@ def check_travel(
             if a.firm or not b.firm:
                 has_previous.add(b.key)
             between = [o for o in online if o.end > a.free_from and o.start < b.ready_by]
-            conflict, trip = _connect(a, b, between, travel, names, plan.settings.buffer_minutes)
+            conflict, trip = connect(a, b, between, travel, names, plan.settings.buffer_minutes)
             journeys.append(Journey(a.key, b.key, a_place, b_place, trip))
             conflicts += conflict
             if b.firm:
@@ -227,7 +229,29 @@ def check_travel(
     return conflicts, journeys
 
 
-def _connect(
+def check_rest(items: list[Occurrence], minimum: int | None) -> list[Conflict]:
+    """Shifts on different days with less time between them than the user wants to rest."""
+    found = []
+    shifts = [o for o in items if o.is_shift]
+    for a, b in pairwise(shifts):
+        rest = _minutes(b.start - a.free_from)
+        if minimum and a.date != b.date and 0 <= rest < minimum:
+            found.append(
+                Conflict(
+                    type="SHORT_REST",
+                    severity="warning",
+                    keys=(a.key, b.key),
+                    summary=f"Only {spell(rest)} of rest between {a.title} and {b.title}. "
+                    f"You asked for {spell(minimum)}.",
+                    available_minutes=rest,
+                    required_minutes=minimum,
+                    suggestions=[f"Finish {a.title} earlier, or start {b.title} later."],
+                )
+            )
+    return found
+
+
+def connect(
     a: Occurrence,
     b: Occurrence,
     between: list[Occurrence],

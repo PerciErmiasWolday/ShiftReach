@@ -21,7 +21,12 @@ export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
         <ConflictRow key={c.id} conflict={c} tag="Clash" tagClass="bg-signal text-white" />
       ))}
       {tight.map((c) => (
-        <ConflictRow key={c.id} conflict={c} tag="Tight" tagClass="bg-lamp" />
+        <ConflictRow
+          key={c.id}
+          conflict={c}
+          tag={c.type === 'SHORT_REST' ? 'Rest' : 'Tight'}
+          tagClass="bg-lamp"
+        />
       ))}
       {[...unknown].map(([pair, c]) => (
         <TravelQuestion key={pair} conflict={c} />
@@ -61,12 +66,15 @@ function ConflictRow({
             {clock(c.free_from)}.
           </p>
         )}
-        {c.source !== 'schedule' && parts.length > 0 && c.required_minutes !== null && (
-          <p className="text-[0.9375rem]">
-            You need {duration(c.required_minutes)}: {parts.join(', ')}. You have{' '}
-            {duration(Math.max(0, c.available_minutes))}.
-          </p>
-        )}
+        {c.source !== 'schedule' &&
+          c.type !== 'SHORT_REST' &&
+          parts.length > 0 &&
+          c.required_minutes !== null && (
+            <p className="text-[0.9375rem]">
+              You need {duration(c.required_minutes)}: {parts.join(', ')}. You have{' '}
+              {duration(Math.max(0, c.available_minutes))}.
+            </p>
+          )}
         <p className="text-[0.9375rem] text-soft">{c.suggestions.join(' Or: ')}</p>
       </div>
     </li>

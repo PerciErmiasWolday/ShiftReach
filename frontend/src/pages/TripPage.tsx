@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { searchJourneys, type JourneyOption, type Place } from '../api'
-import { CommuteTabs } from '../components/CommuteTabs'
+import { CommuteTabs } from '../components/Tabs'
 import { Field } from '../components/Field'
 import { RouteSummary, Track } from '../components/Legs'
 import { legSteps } from '../components/legSteps'

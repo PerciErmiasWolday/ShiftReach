@@ -3,6 +3,7 @@ import {
   Briefcase,
   CalendarDays,
   House,
+  Scale,
   Settings,
   TrainFront,
   Wallet,
@@ -15,13 +16,16 @@ import type { Week } from './components/WeekNav'
 import { chicagoToday, dateLabel, weekStart } from './format'
 import { EarningsPage } from './pages/EarningsPage'
 import { HomePage } from './pages/HomePage'
+import { HoursPage } from './pages/HoursPage'
 import { ImportPage } from './pages/ImportPage'
 import { JobsPage } from './pages/JobsPage'
 import { MethodologyPage } from './pages/MethodologyPage'
+import { OptimizePage } from './pages/OptimizePage'
 import { OverviewPage } from './pages/OverviewPage'
 import { ResultsPage } from './pages/ResultsPage'
 import { SchedulePage } from './pages/SchedulePage'
 import { SettingsPage } from './pages/SettingsPage'
+import { WhatIfPage } from './pages/WhatIfPage'
 import { TripPage } from './pages/TripPage'
 import { deleteEverything, dismissUndo, undo, usePlanner } from './planner/store'
 
@@ -45,7 +49,8 @@ const TABS: { to: string; label: string; icon: LucideIcon; also?: string[] }[] =
     icon: TrainFront,
     also: ['/trip', '/results', '/how-it-works'],
   },
-  { to: '/earnings', label: 'Earnings', icon: Wallet },
+  { to: '/earnings', label: 'Earnings', icon: Wallet, also: ['/hours'] },
+  { to: '/optimize', label: 'Optimize', icon: Scale, also: ['/what-if'] },
 ]
 /** Pages that show CTA rides, which must credit the agency. */
 const TRANSIT_PAGES = ['/', '/schedule', '/commute', '/trip', '/results', '/how-it-works']
@@ -87,7 +92,7 @@ export function App() {
           aria-label="Main"
           className="on-ink fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)] lg:static lg:mt-8 lg:pb-0"
         >
-          <ul className="grid grid-cols-5 lg:block lg:space-y-1">
+          <ul className="grid grid-cols-6 lg:block lg:space-y-1">
             {TABS.map(({ to, label, icon: Icon, also }) => (
               <li key={to}>
                 <NavLink
@@ -123,6 +128,9 @@ export function App() {
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/earnings" element={<EarningsPage week={week} />} />
             <Route path="/import" element={<ImportPage />} />
+            <Route path="/hours" element={<HoursPage week={week} />} />
+            <Route path="/optimize" element={<OptimizePage week={week} />} />
+            <Route path="/what-if" element={<WhatIfPage week={week} />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/commute" element={<HomePage />} />
             <Route path="/trip" element={<TripPage />} />

@@ -1,5 +1,16 @@
 /** Pure changes to a plan. Each returns a new plan and leaves the old one alone, for undo. */
-import type { Calendar, Change, Commitment, Employer, ImportPreview, Plan, Rule } from './types'
+import type {
+  Goal,
+  Paycheck,
+  WorkRecord,
+  Calendar,
+  Change,
+  Commitment,
+  Employer,
+  ImportPreview,
+  Plan,
+  Rule,
+} from './types'
 
 const upsert = <T extends { id: string }>(list: T[], item: T) =>
   list.some((x) => x.id === item.id)
@@ -34,10 +45,15 @@ export const skipDate = (plan: Plan, id: string, date: string): Plan => ({
 })
 
 /** Change one date only: skip it in the series and add a one-off in its place. */
-export const saveOneDate = (plan: Plan, c: Commitment, date: string): Plan =>
+export const saveOneDate = (
+  plan: Plan,
+  c: Commitment,
+  date: string,
+  id: string = crypto.randomUUID(),
+): Plan =>
   saveCommitment(skipDate(plan, c.id, date), {
     ...c,
-    id: crypto.randomUUID(),
+    id,
     date,
     repeat: null,
     skip_dates: [],
@@ -58,11 +74,15 @@ export const deleteEmployer = (plan: Plan, id: string): Plan => ({
   employers: plan.employers.filter((e) => e.id !== id),
   commitments: plan.commitments.filter((c) => c.employer_id !== id),
   calendars: mapRules(plan, (rules) => rules.filter((r) => r.employer_id !== id)),
+  records: plan.records.filter((r) => r.employer_id !== id),
+  paychecks: plan.paychecks.filter((p) => p.employer_id !== id),
+  goals: plan.goals.filter((g) => g.employer_id !== id),
 })
 
 export const deleteLocation = (plan: Plan, id: string): Plan => {
   const clear = (value: string | null) => (value === id ? null : value)
   return {
+    ...plan,
     settings: { ...plan.settings, home_location_id: clear(plan.settings.home_location_id) },
     locations: plan.locations.filter((l) => l.id !== id),
     travel_times: plan.travel_times.filter((t) => t.from_id !== id && t.to_id !== id),
@@ -75,20 +95,30 @@ export const deleteLocation = (plan: Plan, id: string): Plan => {
 }
 
 /** One estimate per pair of places, whichever way round. `null` removes it. */
-export const setTravel = (plan: Plan, a: string, b: string, minutes: number | null): Plan => {
+export const setTravel = (
+  plan: Plan,
+  a: string,
+  b: string,
+  minutes: number | null,
+  cost: string | null = tripBetween(plan, a, b)?.cost ?? null,
+): Plan => {
   const others = plan.travel_times.filter(
     (t) => !((t.from_id === a && t.to_id === b) || (t.from_id === b && t.to_id === a)),
   )
   return {
     ...plan,
-    travel_times: minutes === null ? others : [...others, { from_id: a, to_id: b, minutes }],
+    travel_times:
+      minutes === null
+        ? others
+        : [...others, { from_id: a, to_id: b, minutes, ...(cost ? { cost } : {}) }],
   }
 }
 
-export const travelBetween = (plan: Plan, a: string, b: string) =>
+export const tripBetween = (plan: Plan, a: string, b: string) =>
   plan.travel_times.find(
     (t) => (t.from_id === a && t.to_id === b) || (t.from_id === b && t.to_id === a),
-  )?.minutes
+  )
+export const travelBetween = (plan: Plan, a: string, b: string) => tripBetween(plan, a, b)?.minutes
 
 /** What happens to a change unless the user says otherwise. Anything doubtful needs a tick. */
 export const acceptedByDefault = (state: Change['state']) =>
@@ -144,4 +174,36 @@ export const disconnect = (plan: Plan, id: string, keepShifts: boolean): Plan =>
   commitments: plan.commitments.flatMap((c) =>
     c.source?.calendar_id !== id ? [c] : keepShifts ? [{ ...c, source: null }] : [],
   ),
+})
+
+/** Change one date, whether or not it is part of a series. The id is predictable on purpose. */
+export function changeDate(
+  plan: Plan,
+  id: string,
+  date: string,
+  change: Partial<Commitment>,
+): Plan {
+  const c = plan.commitments.find((x) => x.id === id)
+  if (!c) return plan
+  return c.repeat
+    ? saveOneDate(plan, { ...c, ...change }, date, `${id.slice(0, 50)}~${date}`)
+    : saveCommitment(plan, { ...c, ...change })
+}
+export const dropDate = (plan: Plan, id: string, date: string): Plan =>
+  plan.commitments.find((c) => c.id === id)?.repeat
+    ? skipDate(plan, id, date)
+    : deleteCommitment(plan, id)
+
+export const saveRecord = (plan: Plan, r: WorkRecord): Plan => ({
+  ...plan,
+  records: upsert(plan.records, r),
+})
+export const savePaycheck = (plan: Plan, p: Paycheck): Plan => ({
+  ...plan,
+  paychecks: upsert(plan.paychecks, p),
+})
+export const saveGoal = (plan: Plan, g: Goal): Plan => ({ ...plan, goals: upsert(plan.goals, g) })
+export const remove = (plan: Plan, list: 'records' | 'paychecks' | 'goals', id: string): Plan => ({
+  ...plan,
+  [list]: plan[list].filter((x) => x.id !== id),
 })

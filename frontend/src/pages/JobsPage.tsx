@@ -1,13 +1,13 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Field, MinutesInput } from '../components/Field'
+import { Field, MinutesInput, MoneyInput } from '../components/Field'
 import { JobEditor } from '../components/JobEditor'
 import { PlaceSelect } from '../components/PlaceSelect'
 import { StopPicker } from '../components/StopPicker'
 import { chicagoToday, dateLabel, money } from '../format'
 import { JOB_COLORS } from '../planner/display'
 import { newJob } from '../planner/drafts'
-import { deleteLocation, setTravel, travelBetween } from '../planner/edit'
+import { deleteLocation, setTravel, travelBetween, tripBetween } from '../planner/edit'
 import { newPlace, update, usePlanner } from '../planner/store'
 import type { Employer, Location, Role } from '../planner/types'
 
@@ -154,12 +154,33 @@ function Places() {
                   className="flex items-center justify-between gap-4 border-b border-rule py-1.5"
                 >
                   {a.name} to {b.name}
-                  <MinutesInput
-                    label={`Minutes from ${a.name} to ${b.name}`}
-                    max={600}
-                    value={travelBetween(plan, a.id, b.id) ?? null}
-                    onChange={(minutes) => update((p) => setTravel(p, a.id, b.id, minutes))}
-                  />
+                  <span className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+                    <MinutesInput
+                      label={`Minutes from ${a.name} to ${b.name}`}
+                      max={600}
+                      value={travelBetween(plan, a.id, b.id) ?? null}
+                      onChange={(minutes) => update((p) => setTravel(p, a.id, b.id, minutes))}
+                    />
+                    {tripBetween(plan, a.id, b.id) && (
+                      <MoneyInput
+                        unit="a trip"
+                        label={`Cost from ${a.name} to ${b.name}`}
+                        value={tripBetween(plan, a.id, b.id)?.cost ?? ''}
+                        onChange={(cost) =>
+                          (cost === '' || /^\d{1,3}(\.\d{0,2})?$/.test(cost)) &&
+                          update((p) =>
+                            setTravel(
+                              p,
+                              a.id,
+                              b.id,
+                              travelBetween(p, a.id, b.id) ?? null,
+                              cost || null,
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

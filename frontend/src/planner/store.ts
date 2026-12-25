@@ -29,12 +29,18 @@ export const emptyPlan: Plan = {
     home_location_id: null,
     buffer_minutes: 10,
     max_transfers: 2,
+    fare: null,
+    max_week_minutes: null,
+    min_rest_minutes: null,
   },
   employers: [],
   locations: [],
   travel_times: [],
   commitments: [],
   calendars: [],
+  records: [],
+  paychecks: [],
+  goals: [],
 }
 export const newPlace = (id: string, name: string): Location => ({
   id,
@@ -63,8 +69,8 @@ export function parseSaved(text: string): Saved {
     version: VERSION,
     // Older saved schedules lack the fields added since.
     plan: {
+      ...emptyPlan,
       ...plan,
-      calendars: plan.calendars ?? [],
       settings: { ...emptyPlan.settings, ...plan.settings },
       locations: plan.locations.map((l) => ({ ...newPlace(l.id, l.name), ...l })),
     },

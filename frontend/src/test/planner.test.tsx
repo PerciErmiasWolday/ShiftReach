@@ -48,6 +48,11 @@ function fakeAnalysis(plan: Plan, start: string, days: number): Analysis {
       confirmed_shifts: items.length,
       by_day: dates.map(() => none),
       by_employer: [],
+      by_role: [],
+      travel: { trips: 0, minutes: 0, cost: '0.00', unknown_trips: 0, unpriced_trips: 0 },
+      after_travel: `${items.length * 80}.00`,
+      hourly_after_travel: null,
+      minutes_over_limit: 0,
     },
   }
 }
@@ -58,8 +63,13 @@ beforeEach(() => {
   localStorage.clear()
   reload()
   vi.stubGlobal('scrollTo', vi.fn())
-  vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     if (!serverUp) return Promise.reject(new Error('offline'))
+    if (url.includes('/earnings/outlook'))
+      return Promise.resolve(
+        new Response(JSON.stringify({ pay_periods: [], goals: [], paychecks: [] })),
+      )
+    if (url.includes('/data/status')) return Promise.resolve(new Response('{}', { status: 503 }))
     const { plan, start, days } = JSON.parse(String(init?.body)) as {
       plan: Plan
       start: string

@@ -28,6 +28,14 @@ class Occurrence:
         return f"{self.commitment.id}:{self.date.isoformat()}"
 
     @property
+    def is_shift(self) -> bool:
+        return self.commitment.kind == "shift"
+
+    @property
+    def role_id(self) -> str:
+        return self.commitment.role_id or ""
+
+    @property
     def title(self) -> str:
         if self.commitment.title:
             return self.commitment.title

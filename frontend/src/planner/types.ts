@@ -24,6 +24,11 @@ export interface Employer {
   color: string
   location_id: string | null
   roles: Role[]
+  pay_period?: PayPeriod | null
+}
+export interface PayPeriod {
+  every: 'week' | 'two_weeks' | 'half_month' | 'month'
+  starts: string
 }
 export interface Location {
   id: string
@@ -37,6 +42,8 @@ export interface TravelTime {
   from_id: string
   to_id: string
   minutes: number
+  /** Money for one trip, such as a shared ride. Empty means free. */
+  cost?: string | null
 }
 export interface Commitment {
   id: string
@@ -129,12 +136,48 @@ export interface Plan {
     home_location_id: string | null
     buffer_minutes: number
     max_transfers: number
+    fare: string | null
+    max_week_minutes: number | null
+    min_rest_minutes: number | null
   }
   employers: Employer[]
   locations: Location[]
   travel_times: TravelTime[]
   commitments: Commitment[]
   calendars: Calendar[]
+  records: WorkRecord[]
+  paychecks: Paycheck[]
+  goals: Goal[]
+}
+/** What really happened on one shift. The plan and the rate are copied, so history stays put. */
+export interface WorkRecord {
+  id: string
+  commitment_id: string
+  employer_id: string
+  date: string
+  planned_minutes: number
+  planned_break: number
+  hourly: string | null
+  worked: boolean
+  start: string
+  end: string
+  break_minutes: number
+  extra_minutes: number
+}
+export interface Paycheck {
+  id: string
+  employer_id: string
+  first: string
+  last: string
+  minutes: number | null
+  gross: string | null
+}
+export interface Goal {
+  id: string
+  period: 'week' | 'month' | 'pay_period'
+  amount: string
+  employer_id: string | null
+  after_travel: boolean
 }
 
 export interface Item {
@@ -170,6 +213,7 @@ export interface Conflict {
     | 'LIMITED_BUFFER'
     | 'UNKNOWN_TRAVEL'
     | 'NO_TRANSPORTATION'
+    | 'SHORT_REST'
   severity: 'blocking' | 'warning' | 'unknown'
   /** Two commitments, or one when the problem is getting to or from home. */
   keys: string[]
@@ -197,14 +241,89 @@ export interface Analysis {
   items: Item[]
   journeys: Journey[]
   conflicts: Conflict[]
-  earnings: {
-    confirmed: Tally
-    optional: Tally
-    clashing: Tally
-    optional_that_do_not_fit: number
-    shifts_without_rate: number
-    confirmed_shifts: number
-    by_day: Tally[]
-    by_employer: { employer_id: string; confirmed: Tally; optional: Tally; by_day: Tally[] }[]
+  earnings: Earnings
+}
+export interface Earnings {
+  confirmed: Tally
+  optional: Tally
+  clashing: Tally
+  optional_that_do_not_fit: number
+  shifts_without_rate: number
+  confirmed_shifts: number
+  by_day: Tally[]
+  by_employer: { employer_id: string; confirmed: Tally; optional: Tally; by_day: Tally[] }[]
+  by_role: { employer_id: string; role_id: string; minutes: number; gross: string }[]
+  travel: {
+    trips: number
+    minutes: number
+    cost: string
+    unknown_trips: number
+    unpriced_trips: number
   }
+  after_travel: string
+  hourly_after_travel: string | null
+  minutes_over_limit: number
+}
+export interface Outlook {
+  pay_periods: { employer_id: string; first: string; last: string; pay: Tally }[]
+  goals: {
+    id: string
+    first: string
+    last: string
+    target: string
+    projected: string
+    remaining: string
+    optional: string
+    more_work: { employer_id: string; role_id: string; hourly: string; minutes: number }[]
+  }[]
+  paychecks: {
+    id: string
+    planned: Tally
+    expected: Tally
+    recorded_shifts: number
+    unrecorded_shifts: number
+    minutes_difference: number | null
+    gross_difference: string | null
+    notes: string[]
+  }[]
+}
+export type Priority = 'pay' | 'after_travel' | 'hourly' | 'goal' | 'employer'
+export interface Recommendation {
+  now: Earnings
+  offers: {
+    key: string
+    commitment_id: string
+    date: string
+    title: string
+    gross: string
+    minutes: number
+  }[]
+  options: {
+    priorities: Priority[]
+    take: string[]
+    earnings: Earnings
+    conflicts: Conflict[]
+    added_gross: string
+    added_minutes: number
+    added_travel_minutes: number
+    added_travel_cost: string
+  }[]
+  left_out: { key: string; reason: string }[]
+  best_single: string | null
+  target_reached: boolean | null
+  exact: boolean
+}
+export interface Comparison {
+  before: Earnings
+  after: Earnings
+  difference: {
+    gross: string
+    minutes: number
+    travel_minutes: number
+    travel_cost: string
+    after_travel: string
+    hourly_after_travel: string | null
+  }
+  new_conflicts: Conflict[]
+  resolved_conflicts: Conflict[]
 }

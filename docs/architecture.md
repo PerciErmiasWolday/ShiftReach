@@ -5,8 +5,8 @@
 **Question:** can I realistically manage my work schedule, get everywhere on time, and earn enough?
 **First user:** a student or hourly worker with several jobs and no car.
 
-**Pages:** `/` (what is next, this week), `/schedule`, `/jobs`, `/earnings`, `/settings`, and the
-original ride-home checker at `/commute` and `/results`, which works without a schedule.
+**Pages:** `/` (what is next, this week), `/schedule`, `/jobs`, `/earnings`, `/hours`, `/optimize`,
+`/what-if`, `/import`, `/settings`, a trip planner, and the original ride-home checker at `/commute` and `/results`, which works without a schedule.
 
 ## System
 
@@ -14,7 +14,10 @@ original ride-home checker at `/commute` and `/results`, which works without a s
 flowchart LR
   UI[React app] -->|JSON| API[main.py: validation, response shape]
   LS[(Browser storage)] <--> UI
-  API --> PL[planner: calendar, conflicts, earnings]
+  API --> CH[planner/choices.py: goals, optional shifts, what-ifs]
+  CH --> OP[planner/optimize.py] --> PL
+  CH --> PL
+  API --> PL[planner/workout.py: calendar, conflicts, earnings, commute]
   API --> RH[ride_home.py: delays, limits, status]
   PL --> TR[planner/travel.py: your estimate, else the schedule]
   TR --> J[journeys.py: trips with changes]
@@ -43,9 +46,15 @@ flowchart LR
 | `planner/earnings.py` | All money arithmetic | travel, HTTP |
 | `planner/conflicts.py` | Overlaps, and gaps too short to travel | where travel times come from |
 | `planner/travel.py` | How long between two of the user's places? | clashes, pay |
+| `planner/commute.py` | Minutes and money spent getting to work, each trip once | clashes |
+| `planner/workout.py` | The one full calculation of a stretch of days | HTTP |
+| `planner/periods.py` | First and last day of a week, month or pay period | pay |
+| `planner/paycheck.py` | Planned, recorded and paid hours side by side | HTTP |
+| `planner/optimize.py` | Which optional shifts to take | HTTP, how pay or clashes are worked out |
+| `planner/choices.py` | Endpoints for goals, pay stubs, optional shifts, what-ifs | storage |
 | `importer/events.py` | Read `.ics` text or Google events into one shape, series unrolled | the plan |
 | `importer/compare.py` | What would importing change, and who changed what? | file formats, HTTP |
-| `planner/api.py` | One stateless endpoint over the three above | storage |
+| `planner/api.py` | The analyze endpoint: shape one calculation as JSON | storage |
 | `main.py` | Validate input, shape output | transit rules |
 | `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
 | `frontend/src` | Ask and display | routing, pay or clash rules |
@@ -108,6 +117,23 @@ page, an evening of rides home with changes about 2.3 s, memory about 290 MB.
 - **Libraries read the calendar format** (`icalendar`, `recurring-ical-events`). Rules that repeat
   hourly or faster are refused, since a tiny file could otherwise describe millions of events.
 
+## Decisions in milestones 4 and 5
+
+- **One calculation, `work_out`.** The week view, goals, optimizer results and what-ifs all call it, so
+  the same week cannot have two different totals.
+- **A trip counts once.** Gym to library is one trip, not "from the gym" plus "to the library".
+- **Recorded hours never edit the plan.** A record keeps its own times and rate, so later changes to a
+  job do not rewrite history. Pay stub differences are stated with common reasons, never as an accusation.
+- **The optimizer borrows its rules** from `conflicts.py`. Its answer is checked again with the full
+  rules before it is shown, and every total comes from `work_out`.
+- **Confirmed shifts are fixed.** The optimizer only decides about optional ones, and nothing changes
+  until the user presses a button.
+- **What-ifs are ordinary edits on a copy of the plan**, compared by the server and then dropped.
+- **No solver library.** A week has few enough offers for the search in `optimize.py`, and exhaustive
+  search can check it.
+
+Measured with 21 offers in one week on the real CTA schedule: at most 1.5 s the first time, 0.02 s after.
+
 ## Database
 
 ```mermaid
@@ -141,6 +167,9 @@ erDiagram
 | `POST /api/v1/journeys/search` | Trips between two stops, leaving at or arriving by a time |
 | `POST /api/v1/calendar/preview` | What importing a file or Google calendar would change |
 | `POST /api/v1/schedule/analyze` | Items, journeys, clashes and pay for 1 to 42 days of a plan |
+| `POST /api/v1/earnings/outlook` | Current pay periods, goals and pay stub comparisons |
+| `POST /api/v1/schedule/optimize` | Which optional shifts to take this week, and why not the others |
+| `POST /api/v1/schedule/compare` | Two versions of a plan: pay, travel, and new or solved clashes |
 | `POST /api/v1/shifts/ride-home` | The full answer, including every delay from 0 to 240 minutes |
 
 Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404) and "no ride fits"
@@ -154,8 +183,8 @@ Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404)
 | 1. Jobs, week calendar, pay, clashes with your own travel times | Done |
 | 2. Transfers, arrive-by search, schedule-based travel between commitments | Done |
 | 3. Calendar import: `.ics` files, then Google Calendar | Files done. Google written, waiting for an OAuth client ID that only the project owner can create |
-| 4. Months, pay periods, transport costs, income goals, actual hours | Extends `earnings.py` |
-| 5. Choosing between optional shifts, what-if scenarios | Uses the checks in `conflicts.py` as its compatibility rule |
+| 4. Months, pay periods, transport costs, income goals, actual hours | Done |
+| 5. Choosing between optional shifts, what-if scenarios | Done, one week at a time |
 | 6. More transport providers | Each needs a real data source |
 | 7. Docker, CI, hosting, automatic schedule refresh | Not started |
 
@@ -165,11 +194,11 @@ How each requested feature stands against the code:
 |---|---|
 | Direct rides, overtime simulation, holidays, clock changes | Already implemented |
 | Employers, roles, dated rates, overrides, week view, overlap and travel checks | Implemented in milestone 1 |
-| Limits on weekly hours and rest, monthly view, several workplaces per employer | Requires extension |
+| Limits on weekly hours and rest, monthly view | Implemented in milestone 4 |
 | Transfers, latest departure, travel-aware clashes | Implemented in milestone 2 |
 | Step-free journeys (the feed has the data; it is not imported yet) | Requires extension |
 | `.ics` import, Google Calendar reading | Implemented in milestone 3 |
-| Optimizer, income goals, pay reconciliation | Requires a new module |
+| Income goals, pay reconciliation, optimizer, what-ifs | Implemented in milestones 4 and 5 |
 | Metra, Pace, walking routes, live data | Requires an external integration |
 | Where the car is parked in mixed trips, rideshare prices | Requires future research |
 

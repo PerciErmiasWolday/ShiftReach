@@ -20,6 +20,7 @@ from app.gtfs_time import local_instant
 from app.importer.api import router as import_router
 from app.journeys import Router
 from app.planner.api import router as planner_router
+from app.planner.choices import router as choices_router
 from app.ride_home import MAX_DELAY, Analysis, Limits, analyze, legs_of
 from app.routing import Place, Ride, get_place, search_places
 from app.schemas import LegOut, RouteOut
@@ -44,6 +45,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="ShiftRun API", version="0.2.0", lifespan=lifespan)
 app.include_router(planner_router)
+app.include_router(choices_router)
 app.include_router(import_router)
 
 

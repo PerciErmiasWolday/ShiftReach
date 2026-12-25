@@ -17,6 +17,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from app.planner.calendar import DayPart, Occurrence, split_by_day
+from app.planner.models import Role
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -34,11 +35,11 @@ def rate_on(shift: Occurrence, day: date) -> Decimal | None:
     """The shift's own rate if it has one, else the role's latest rate that had started."""
     if shift.commitment.hourly_override is not None:
         return shift.commitment.hourly_override
-    if shift.role is None:
-        return None
-    started = [
-        r for r in shift.role.rates if r.effective_from is None or r.effective_from <= day
-    ]  # fmt: skip
+    return role_rate(shift.role, day) if shift.role else None
+
+
+def role_rate(role: Role, day: date) -> Decimal | None:
+    started = [r for r in role.rates if r.effective_from is None or r.effective_from <= day]
     latest = max(started, key=lambda r: r.effective_from or date.min, default=None)
     return latest.hourly if latest else None
 
@@ -99,6 +100,17 @@ class Earnings:
     confirmed_shifts: int = 0
     by_day: dict[date, Tally] = field(default_factory=dict)  # confirmed only
     by_employer: dict[str, EmployerPay] = field(default_factory=dict)
+    by_role: dict[tuple[str, str], Tally] = field(default_factory=dict)  # confirmed only
+
+
+def hourly_after_travel(
+    gross: Decimal, travel_cost: Decimal, paid_minutes: int, travel_minutes: int
+) -> Decimal | None:
+    """What an hour of the user's time earned, counting the time and money spent getting there."""
+    minutes = paid_minutes + travel_minutes
+    if not minutes:
+        return None
+    return ((gross - travel_cost) * 60 / minutes).quantize(CENT, ROUND_HALF_UP)
 
 
 def summarize(
@@ -128,7 +140,9 @@ def summarize(
                 total.optional.add(part)
                 employer.optional.add(part)
                 continue
+            role = total.by_role.setdefault((shift.employer.id, shift.role_id), Tally())
             for tally in (
+                role,
                 total.confirmed,
                 total.by_day[part.date],
                 employer.confirmed,

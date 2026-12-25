@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { GoalProgress } from '../components/Goals'
 import { RouteSummary } from '../components/Legs'
 import { TrainScene } from '../components/TrainScene'
 import type { Week } from '../components/WeekNav'
@@ -10,7 +11,7 @@ import { firmClashes } from '../planner/display'
 import { samplePlan } from '../planner/sample'
 import { replaceAll, usePlanner } from '../planner/store'
 import type { Analysis } from '../planner/types'
-import { useAnalysis } from '../planner/useAnalysis'
+import { useAnalysis, useOutlook } from '../planner/useAnalysis'
 
 /** The current time, refreshed every half minute so "next" stays true. */
 function useNow() {
@@ -87,6 +88,12 @@ function Dashboard({ week }: { week: Week }) {
   const pay = thisWeek.data?.earnings
   const clashes = ahead.data ? firmClashes(ahead.data) : []
 
+  const outlook = useOutlook()
+  const goals = plan.goals.flatMap((goal) => {
+    const result = outlook.data?.goals.find((g) => g.id === goal.id)
+    return result ? [[goal, result] as const] : []
+  })
+
   const goToWeek = () => {
     week.setStart(weekStart(today, week_starts))
     void navigate('/schedule')
@@ -133,6 +140,11 @@ function Dashboard({ week }: { week: Week }) {
                 </div>
               ))}
             </dl>
+            {goals.map(([goal, result]) => (
+              <div key={goal.id} className="mt-5 max-w-2xl">
+                <GoalProgress goal={goal} result={result} />
+              </div>
+            ))}
             <p className="mt-4 flex flex-wrap gap-x-6">
               <button type="button" className="text-link min-h-11" onClick={goToWeek}>
                 Open the week

@@ -4,7 +4,7 @@ import { JOB_COLORS } from '../planner/display'
 import { newRole } from '../planner/drafts'
 import { deleteEmployer, saveEmployer } from '../planner/edit'
 import { update, usePlanner } from '../planner/store'
-import type { Employer, Role } from '../planner/types'
+import type { Employer, PayPeriod, Role } from '../planner/types'
 import { Field, MinutesInput, MoneyInput } from './Field'
 import { PlaceSelect } from './PlaceSelect'
 import { Sheet } from './Sheet'
@@ -56,6 +56,43 @@ export function JobEditor({ job, onClose }: { job: Employer; onClose: () => void
               onChange={(location_id) => setE((old) => ({ ...old, location_id }))}
             />
           </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Paid every">
+              <select
+                className="field"
+                value={e.pay_period?.every ?? ''}
+                onChange={(event) => {
+                  const every = event.target.value as PayPeriod['every'] | ''
+                  setE({
+                    ...e,
+                    pay_period: every
+                      ? { every, starts: e.pay_period?.starts ?? chicagoToday() }
+                      : null,
+                  })
+                }}
+              >
+                <option value="">Not set</option>
+                <option value="week">Week</option>
+                <option value="two_weeks">Two weeks</option>
+                <option value="half_month">Half month (1st and 16th)</option>
+                <option value="month">Month</option>
+              </select>
+            </Field>
+            {(e.pay_period?.every === 'week' || e.pay_period?.every === 'two_weeks') && (
+              <Field label="First day of any pay period">
+                <input
+                  type="date"
+                  className="field"
+                  required
+                  value={e.pay_period.starts}
+                  onChange={(event) =>
+                    e.pay_period &&
+                    setE({ ...e, pay_period: { ...e.pay_period, starts: event.target.value } })
+                  }
+                />
+              </Field>
+            )}
+          </div>
           <fieldset>
             <legend className="mb-1.5 font-semibold">Colour in your calendar</legend>
             <div className="flex flex-wrap gap-2">

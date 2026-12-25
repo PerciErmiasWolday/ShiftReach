@@ -31,6 +31,9 @@ export function samplePlan(monday: string): Plan {
       home_location_id: 'home',
       buffer_minutes: 10,
       max_transfers: 2,
+      fare: null,
+      max_week_minutes: null,
+      min_rest_minutes: null,
     },
     locations: [
       // Real CTA stations, so trips without an estimate below come from the real schedule.
@@ -60,6 +63,9 @@ export function samplePlan(monday: string): Plan {
       job('bookstore', 'Bookstore', 'green', 'shop', [['clerk', 'Sales Clerk', '16.00']]),
     ],
     calendars: [],
+    records: [],
+    paychecks: [],
+    goals: [{ id: 'goal', period: 'week', amount: '800', employer_id: null, after_travel: false }],
     commitments: [
       item('algorithms', [0, 2, 4], '09:00', '09:50', {
         kind: 'class', title: 'Algorithms', location_id: 'campus', protected: true,

@@ -1,28 +1,17 @@
 """POST /api/v1/schedule/analyze. Stateless: the plan arrives, is analysed, and is forgotten."""
 
-import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager, suppress
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from app.db import open_schedule
-from app.errors import AppError
-from app.planner.calendar import ONE_DAY, Occurrence, expand, split_by_day
-from app.planner.conflicts import (
-    ConflictType,
-    Severity,
-    cannot_attend,
-    check_travel,
-    find_overlaps,
-)
-from app.planner.earnings import Tally, pay_for, summarize
+from app.planner.calendar import Occurrence, split_by_day
+from app.planner.conflicts import ConflictType, Severity
+from app.planner.earnings import Tally, hourly_after_travel, pay_for
 from app.planner.models import Plan
-from app.planner.travel import Travel
+from app.planner.workout import WorkOut, schedule_for, work_out
 from app.schemas import LegOut
 
 router = APIRouter(prefix="/api/v1/schedule")
@@ -100,6 +89,23 @@ class EmployerPayOut(BaseModel):
     by_day: list[TallyOut]
 
 
+class RolePayOut(BaseModel):
+    employer_id: str
+    role_id: str
+    minutes: int
+    gross: Decimal
+
+
+class TravelOut(BaseModel):
+    """Trips to, from and between confirmed shifts."""
+
+    trips: int
+    minutes: int
+    cost: Decimal
+    unknown_trips: int
+    unpriced_trips: int
+
+
 class EarningsOut(BaseModel):
     confirmed: TallyOut
     optional: TallyOut
@@ -109,6 +115,11 @@ class EarningsOut(BaseModel):
     confirmed_shifts: int
     by_day: list[TallyOut]
     by_employer: list[EmployerPayOut]
+    by_role: list[RolePayOut]
+    travel: TravelOut
+    after_travel: Decimal
+    hourly_after_travel: Decimal | None  # counts paid and travelling time
+    minutes_over_limit: int
 
 
 class AnalysisOut(BaseModel):
@@ -120,48 +131,62 @@ class AnalysisOut(BaseModel):
     earnings: EarningsOut
 
 
-@contextmanager
-def schedule_for(plan: Plan) -> Iterator[sqlite3.Connection | None]:
-    """The transit schedule, when the plan uses it and one is loaded.
+def _tally(t: Tally) -> TallyOut:
+    return TallyOut(minutes=t.minutes, gross=t.gross)
 
-    Pay and overlaps do not need it, so a missing schedule must not stop them. Trips that depend
-    on it are then reported as unknown.
-    """
-    conn = None
-    if any(p.place_id for p in plan.locations):
-        with suppress(AppError):
-            conn = open_schedule()
-    try:
-        yield conn
-    finally:
-        if conn is not None:
-            conn.close()
+
+def _conflicts(result: WorkOut) -> list[ConflictOut]:
+    return [ConflictOut.model_validate(c, from_attributes=True) for c in result.shown_conflicts]
+
+
+def earnings_out(result: WorkOut, plan: Plan) -> EarningsOut:
+    pay, travel = result.earnings, result.travel
+    limit = plan.settings.max_week_minutes
+    return EarningsOut(
+        confirmed=_tally(pay.confirmed),
+        optional=_tally(pay.optional),
+        clashing=_tally(pay.clashing),
+        optional_that_do_not_fit=pay.optional_that_do_not_fit,
+        shifts_without_rate=pay.shifts_without_rate,
+        confirmed_shifts=pay.confirmed_shifts,
+        by_day=[_tally(pay.by_day[d]) for d in result.dates],
+        by_employer=[
+            EmployerPayOut(
+                employer_id=e.id,
+                confirmed=_tally(found.confirmed),
+                optional=_tally(found.optional),
+                by_day=[_tally(found.by_day[d]) for d in result.dates],
+            )
+            for e in plan.employers
+            if (found := pay.by_employer.get(e.id))
+        ],
+        by_role=[
+            RolePayOut(employer_id=e.id, role_id=r.id, minutes=t.minutes, gross=t.gross)
+            for e in plan.employers
+            for r in e.roles
+            if (t := pay.by_role.get((e.id, r.id)))
+        ],
+        travel=TravelOut.model_validate(travel, from_attributes=True),
+        after_travel=pay.confirmed.gross - travel.cost,
+        hourly_after_travel=hourly_after_travel(
+            pay.confirmed.gross, travel.cost, pay.confirmed.minutes, travel.minutes
+        ),
+        minutes_over_limit=max(0, pay.confirmed.minutes - limit)
+        if limit is not None and len(result.dates) == 7
+        else 0,
+    )
 
 
 @router.post("/analyze")
 def analyze(body: AnalyzeIn) -> AnalysisOut:
     plan, tz = body.plan, ZoneInfo(body.plan.settings.timezone)
-    dates = [body.start + timedelta(days=i) for i in range(body.days)]
-    # A day either side: a shift can run in from yesterday, or clash with tomorrow morning.
-    everything = expand(plan, dates[0] - ONE_DAY, dates[-1] + ONE_DAY)
     with schedule_for(plan) as conn:
-        travel_conflicts, journeys = check_travel(everything, plan, Travel(plan, conn))
-    conflicts = find_overlaps(everything) + travel_conflicts
-
-    inside = [
-        o for o in everything if any(p.date in dates for p in split_by_day(o.start, o.end, tz))
-    ]
-    shown = {o.key for o in inside}
-    starts = {o.key: o.start for o in everything}
-    earnings = summarize(inside, cannot_attend(everything, conflicts), dates, tz)
-
-    def tally(t: Tally) -> TallyOut:
-        return TallyOut(minutes=t.minutes, gross=t.gross)
-
+        result = work_out(plan, body.start, body.days, conn)
+    shown = {o.key for o in result.inside}
     return AnalysisOut(
         start=body.start,
-        dates=dates,
-        items=[_item(o, tz) for o in inside],
+        dates=result.dates,
+        items=[_item(o, tz) for o in result.inside],
         journeys=[
             JourneyOut(
                 from_key=j.from_key,
@@ -178,33 +203,11 @@ def analyze(body: AnalyzeIn) -> AnalysisOut:
                 if j.trip and j.trip.journey
                 else [],
             )
-            for j in journeys
+            for j in result.journeys
             if j.from_key in shown or j.to_key in shown
         ],
-        conflicts=[
-            ConflictOut.model_validate(c, from_attributes=True)
-            for c in sorted(conflicts, key=lambda c: (starts[c.keys[0]], c.id))
-            if shown.intersection(c.keys)
-        ],
-        earnings=EarningsOut(
-            confirmed=tally(earnings.confirmed),
-            optional=tally(earnings.optional),
-            clashing=tally(earnings.clashing),
-            optional_that_do_not_fit=earnings.optional_that_do_not_fit,
-            shifts_without_rate=earnings.shifts_without_rate,
-            confirmed_shifts=earnings.confirmed_shifts,
-            by_day=[tally(earnings.by_day[d]) for d in dates],
-            by_employer=[
-                EmployerPayOut(
-                    employer_id=e.id,
-                    confirmed=tally(pay.confirmed),
-                    optional=tally(pay.optional),
-                    by_day=[tally(pay.by_day[d]) for d in dates],
-                )
-                for e in plan.employers
-                if (pay := earnings.by_employer.get(e.id))
-            ],
-        ),
+        conflicts=_conflicts(result),
+        earnings=earnings_out(result, plan),
     )
 
 

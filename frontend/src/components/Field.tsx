@@ -57,8 +57,10 @@ export function MoneyInput({
   required,
   placeholder,
   label,
+  unit = 'an hour',
 }: {
   value: string
+  unit?: string
   onChange: (amount: string) => void
   required?: boolean
   placeholder?: string
@@ -71,7 +73,7 @@ export function MoneyInput({
         type="text"
         inputMode="decimal"
         className="field w-28"
-        pattern="\d{1,4}(\.\d{1,2})?"
+        pattern="\d{1,6}(\.\d{1,2})?"
         title="An amount like 17.50"
         aria-label={label}
         required={required}
@@ -79,7 +81,40 @@ export function MoneyInput({
         value={value}
         onChange={(event) => onChange(event.target.value.trim())}
       />
-      an hour
+      {unit}
     </span>
   )
 }
+
+/** Whole and half hours, kept as minutes. */
+export const HoursInput = ({
+  value,
+  onChange,
+  max,
+  label,
+}: {
+  value: number | null
+  onChange: (minutes: number | null) => void
+  max: number
+  label?: string
+}) => (
+  <span className="flex items-center gap-2">
+    <input
+      type="number"
+      className="field w-24"
+      min={0}
+      max={max}
+      step="any"
+      aria-label={label}
+      value={value === null ? '' : Math.round((value / 60) * 100) / 100}
+      onChange={(event) =>
+        onChange(
+          event.target.value === ''
+            ? null
+            : Math.min(Math.max(0, Math.round(event.target.valueAsNumber * 60)), max * 60),
+        )
+      }
+    />
+    hr
+  </span>
+)

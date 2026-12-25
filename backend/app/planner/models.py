@@ -34,12 +34,18 @@ class Role(BaseModel):
     closing_minutes: Minutes = 0
 
 
+class PayPeriod(BaseModel):
+    every: Literal["week", "two_weeks", "half_month", "month"]
+    starts: Date = Date(2024, 1, 1)  # the first day of any period; unused for (half) months
+
+
 class Employer(BaseModel):
     id: Id
     name: Name
     color: str = Field(max_length=20)
     location_id: Id | None = None
     roles: list[Role] = Field(min_length=1, max_length=20)
+    pay_period: PayPeriod | None = None
 
 
 class Location(BaseModel):
@@ -59,6 +65,7 @@ class TravelTime(BaseModel):
     from_id: Id
     to_id: Id
     minutes: int = Field(ge=0, le=600)
+    cost: Money | None = None  # of one trip, such as a shared ride; None means free
 
 
 class Repeat(BaseModel):
@@ -136,6 +143,55 @@ class Commitment(BaseModel):
         return self
 
 
+class Record(BaseModel):
+    """What really happened on one shift. The planned times and the rate are copied here, so later
+    edits to the plan never rewrite history."""
+
+    id: Id
+    commitment_id: Id
+    employer_id: Id
+    date: Date
+    planned_minutes: int = Field(ge=0, le=1440)  # paid
+    planned_break: int = Field(0, ge=0, le=240)
+    hourly: Money | None = None
+    worked: bool = True
+    start: time
+    end: time
+    break_minutes: Minutes = 0
+    extra_minutes: Minutes = 0  # paid time outside the shift, such as training
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if self.start == self.end:
+            raise ValueError("start and end are the same time")
+        return self
+
+
+class Paycheck(BaseModel):
+    """What the employer reported, typed in from a pay stub."""
+
+    id: Id
+    employer_id: Id
+    first: Date
+    last: Date
+    minutes: int | None = Field(None, ge=0, le=60_000)
+    gross: Annotated[Decimal, Field(ge=0, le=1_000_000, decimal_places=2)] | None = None
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if not 0 <= (self.last - self.first).days <= 62:
+            raise ValueError("a pay period is at most two months")
+        return self
+
+
+class Goal(BaseModel):
+    id: Id
+    period: Literal["week", "month", "pay_period"]
+    amount: Annotated[Decimal, Field(gt=0, le=1_000_000, decimal_places=2)]
+    employer_id: Id | None = None  # whose pay period
+    after_travel: bool = False
+
+
 class Settings(BaseModel):
     timezone: str = "America/Chicago"
     currency: str = Field("USD", pattern=r"^[A-Z]{3}$")
@@ -143,6 +199,9 @@ class Settings(BaseModel):
     # Being less early than this is worth a warning.
     buffer_minutes: Minutes = 10
     max_transfers: int = Field(2, ge=0, le=3)
+    fare: Money | None = None  # what one bus or train trip costs the user
+    max_week_minutes: int | None = Field(None, ge=0, le=10_080)
+    min_rest_minutes: int | None = Field(None, ge=0, le=1440)  # between shifts on different days
 
     @field_validator("timezone")
     @classmethod
@@ -161,6 +220,9 @@ class Plan(BaseModel):
     travel_times: list[TravelTime] = Field(default=[], max_length=5000)
     commitments: list[Commitment] = Field(default=[], max_length=2000)
     calendars: list[Calendar] = Field(default=[], max_length=50)
+    records: list[Record] = Field(default=[], max_length=2000)
+    paychecks: list[Paycheck] = Field(default=[], max_length=500)
+    goals: list[Goal] = Field(default=[], max_length=20)
 
     @model_validator(mode="after")
     def references_exist(self) -> Self:
@@ -184,6 +246,12 @@ class Plan(BaseModel):
         for c in self.commitments:
             if c.kind == "shift" and (c.employer_id, c.role_id) not in roles:
                 raise ValueError("a shift uses a job that is not defined")
+        jobs = {e.id for e in self.employers}
+        named: list[str | None] = [r.employer_id for r in self.records]
+        named += [p.employer_id for p in self.paychecks]
+        named += [g.employer_id for g in self.goals if g.period == "pay_period"]
+        if any(job not in jobs for job in named):
+            raise ValueError("a record uses a job that is not defined")
         for r in rules:
             if r.kind == "shift" and (r.employer_id, r.role_id) not in roles:
                 raise ValueError("an import rule uses a job that is not defined")

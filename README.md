@@ -12,7 +12,12 @@ rides home against the official Chicago Transit Authority schedule.
 
 - **Schedule**: shifts, classes and appointments in one week, including repeating and overnight ones.
 - **Jobs**: several employers, roles, and hourly rates that can change from a date.
-- **Earnings**: projected pay before tax by day, week and job. Optional shifts are kept separate.
+- **Earnings**: projected pay before tax by day, week, month, job and role, and what is left after
+  travel. Optional shifts are kept separate. Set goals, and see each job's current pay period.
+- **Hours and pay stubs**: record what you really worked and compare it with a pay stub.
+- **Optimize**: which optional shifts to take, for the most pay, the most after travel, the best pay
+  per hour, a target, or a favourite job. It checks clashes, travel, rest and your hours limit.
+- **What if**: try a change, such as finishing late or losing a shift, before making it.
 - **Clashes**: overlaps, and gaps too short to close up, travel and get ready. Travel comes from the
   CTA schedule once you pick a stop for each place, or from your own estimate.
 - **Import**: bring shifts and classes in from an `.ics` file, or from Google Calendar once
@@ -55,13 +60,16 @@ cd frontend && npm test && npm run lint && npm run build
 
 ## How it is built
 
-React → FastAPI → planner (calendar, clashes, pay) or ride-home analysis → routing → SQLite ← GTFS importer.
+React → FastAPI → planner (calendar, clashes, pay, choosing shifts) or ride-home analysis → routing → SQLite ← GTFS importer.
 See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
 [docs/algorithms.md](docs/algorithms.md) for how the answers are worked out.
 
 ## Limits
 
 - **Pay is before tax.** Overtime rules are not applied.
+- **Optimize looks at one week at a time**, and only suggests. Accept shifts with your employer yourself.
+- **The weekly hours limit is a number you choose.** It is not legal, tax or immigration advice.
+- **CTA fares are one price per trip** that you enter. Passes and transfer discounts are not modelled.
 - **Google Calendar sync has not been tried with a real account.** It needs a client ID; see
   [docs/google-calendar.md](docs/google-calendar.md).
 - **All-day and multi-day events** are listed but not imported.

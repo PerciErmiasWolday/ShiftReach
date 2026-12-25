@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { analyzeSchedule } from '../api'
-import { Field, MinutesInput } from '../components/Field'
+import { Field, HoursInput, MinutesInput, MoneyInput } from '../components/Field'
 import { chicagoToday, clock, day } from '../format'
 import { disconnectGoogle } from '../google'
 import { disconnect } from '../planner/edit'
@@ -35,6 +35,9 @@ export function SettingsPage() {
     },
     onSuccess: (saved) => replaceAll(saved, 'Backup restored.'),
   })
+
+  const setting = (change: Partial<typeof plan.settings>) =>
+    update((p) => ({ ...p, settings: { ...p.settings, ...change } }))
 
   const stopFollowing = (calendar: Calendar, keepShifts: boolean) => {
     if (calendar.id.startsWith('google:')) disconnectGoogle()
@@ -95,7 +98,32 @@ export function SettingsPage() {
             <option value={3}>3</option>
           </select>
         </Field>
+        <Field label="What one bus or train trip costs you" hint="Leave empty if you have a pass.">
+          <MoneyInput
+            unit="a trip"
+            value={plan.settings.fare ?? ''}
+            onChange={(fare) => setting({ fare: /^\d{1,3}(\.\d{0,2})?$/.test(fare) ? fare : null })}
+          />
+        </Field>
+        <Field label="Most hours you want to work in a week" hint="Used when choosing shifts.">
+          <HoursInput
+            max={168}
+            value={plan.settings.max_week_minutes}
+            onChange={(max_week_minutes) => setting({ max_week_minutes })}
+          />
+        </Field>
+        <Field label="Least rest between shifts on different days">
+          <HoursInput
+            max={24}
+            value={plan.settings.min_rest_minutes}
+            onChange={(min_rest_minutes) => setting({ min_rest_minutes })}
+          />
+        </Field>
       </div>
+      <p className="mt-4 max-w-2xl text-soft">
+        The hours limit is your own. ShiftRun does not know the rules of your visa, school or
+        employer, and does not check them.
+      </p>
 
       <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Calendars</h2>
       {plan.calendars.length > 0 && (
