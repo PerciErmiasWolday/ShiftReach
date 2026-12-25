@@ -1,0 +1,397 @@
+"""Import a GTFS Schedule zip into a fresh SQLite file, validate it, then activate it.
+
+python -m app.ingest cta               download and import the official CTA feed
+python -m app.ingest file path.zip     import a zip you already have
+python -m app.ingest synthetic         import the made-up demo network (always labelled)
+"""
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import math
+import os
+import sqlite3
+import sys
+import tempfile
+import time
+import zipfile
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from datetime import UTC, date, datetime
+from itertools import islice
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import httpx
+
+from app import db
+from app.gtfs_time import parse_gtfs_time
+from app.labels import route_badge, search_words
+
+CTA_URL = "https://www.transitchicago.com/downloads/sch_data/google_transit.zip"
+MAX_ZIP_BYTES = 500_000_000
+MAX_UNCOMPRESSED_BYTES = 4_000_000_000
+BATCH = 50_000
+SAME_PLACE_METRES = 300
+
+REQUIRED = {
+    "agency.txt": {"agency_name", "agency_timezone"},
+    "stops.txt": {"stop_id"},
+    "routes.txt": {"route_id", "route_type"},
+    "trips.txt": {"route_id", "service_id", "trip_id"},
+    "stop_times.txt": {"trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"},
+}
+DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+class FeedError(Exception):
+    """The feed cannot be trusted, so it must not be activated."""
+
+
+def import_feed(zip_path: Path, source_url: str, *, synthetic: bool, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = target.with_suffix(".staging")
+    staging.unlink(missing_ok=True)
+    try:
+        conn = sqlite3.connect(staging)
+        try:
+            # Safe to switch off crash protection: a half-written staging file is thrown away.
+            conn.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;")
+            conn.executescript(db.SCHEMA)
+            with zipfile.ZipFile(zip_path) as archive:
+                _load(conn, archive, zip_path, source_url, synthetic)
+            conn.commit()
+        finally:
+            conn.close()
+        os.replace(staging, target)
+    except (zipfile.BadZipFile, sqlite3.IntegrityError, UnicodeDecodeError) as error:
+        raise FeedError(str(error)) from error
+    finally:
+        staging.unlink(missing_ok=True)
+
+
+def _load(
+    conn: sqlite3.Connection,
+    archive: zipfile.ZipFile,
+    zip_path: Path,
+    source_url: str,
+    synthetic: bool,
+) -> None:
+    names = set(archive.namelist())
+    if sum(info.file_size for info in archive.infolist()) > MAX_UNCOMPRESSED_BYTES:
+        raise FeedError("The archive expands to more data than allowed.")
+    if missing := REQUIRED.keys() - names:
+        raise FeedError(f"Missing required files: {sorted(missing)}")
+    if not names & {"calendar.txt", "calendar_dates.txt"}:
+        raise FeedError("The feed has neither calendar.txt nor calendar_dates.txt.")
+    # Headway-based trips have no fixed departure times. Importing them as if they did would
+    # produce wrong answers, so refuse until the engine supports them.
+    if any(True for _ in _rows(archive, "frequencies.txt")):
+        raise FeedError("The feed uses frequencies.txt, which is not supported yet.")
+
+    agency = next(_rows(archive, "agency.txt"), None)
+    if agency is None:
+        raise FeedError("agency.txt is empty.")
+    ZoneInfo(agency["agency_timezone"])  # Fails now rather than on the first request.
+
+    conn.executemany(
+        "INSERT INTO routes VALUES (?, ?, ?, ?, ?, ?)",
+        (
+            (
+                r["route_id"],
+                r.get("route_short_name") or "",
+                r.get("route_long_name") or "",
+                int(r["route_type"]),
+                r.get("route_color") or "565a5c",
+                r.get("route_text_color") or "ffffff",
+            )
+            for r in _rows(archive, "routes.txt")
+        ),
+    )
+    services = _load_calendars(conn, archive)
+    stop_keys = _load_stops(conn, archive)
+    trip_keys = _load_trips(conn, archive, services)
+    _load_stop_times(conn, archive, stop_keys, trip_keys)
+    conn.executescript(db.INDEXES)
+    _describe_places(conn)
+
+    valid_from, valid_until = conn.execute(
+        """SELECT min(d), max(d) FROM (
+               SELECT start_date AS d FROM service_calendars
+               UNION SELECT end_date FROM service_calendars
+               UNION SELECT service_date FROM calendar_exceptions WHERE exception_type = 1)"""
+    ).fetchone()
+    if valid_from is None:
+        raise FeedError("The feed has no service dates.")
+    if conn.execute("PRAGMA foreign_key_check").fetchone():
+        raise FeedError("Some records refer to routes, trips or stops that do not exist.")
+
+    def count(table: str) -> int:
+        return int(conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0])
+
+    with zip_path.open("rb") as file:
+        sha256 = hashlib.file_digest(file, "sha256").hexdigest()
+    conn.execute(
+        "INSERT INTO feed VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            source_url,
+            int(synthetic),
+            sha256,
+            datetime.now(UTC).isoformat(timespec="seconds"),
+            agency["agency_timezone"],
+            agency["agency_name"],
+            valid_from,
+            valid_until,
+            conn.execute("SELECT max(departure_seconds) FROM stop_times").fetchone()[0],
+            count("routes"),
+            count("stops"),
+            count("trips"),
+            count("stop_times"),
+        ),
+    )
+    conn.executescript("ANALYZE;")
+
+
+def _rows(archive: zipfile.ZipFile, name: str) -> Iterator[dict[str, str]]:
+    """Stream one CSV. Optional files that are absent simply yield nothing."""
+    if name not in archive.namelist():
+        return
+    with archive.open(name) as raw:
+        reader = csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""))
+        columns = {c.strip() for c in reader.fieldnames or []}
+        if missing := REQUIRED.get(name, set()) - columns:
+            raise FeedError(f"{name} is missing required columns: {sorted(missing)}")
+        yield from reader
+
+
+def _iso(gtfs_date: str) -> str:
+    try:
+        return datetime.strptime(gtfs_date, "%Y%m%d").date().isoformat()
+    except ValueError as error:
+        raise FeedError(f"Invalid date {gtfs_date!r}") from error
+
+
+def _load_calendars(conn: sqlite3.Connection, archive: zipfile.ZipFile) -> set[str]:
+    conn.executemany(
+        f"INSERT INTO service_calendars VALUES ({','.join('?' * 10)})",
+        (
+            (
+                r["service_id"],
+                *(int(r[d]) for d in DAYS),
+                _iso(r["start_date"]),
+                _iso(r["end_date"]),
+            )
+            for r in _rows(archive, "calendar.txt")
+        ),
+    )
+    conn.executemany(
+        "INSERT INTO calendar_exceptions VALUES (?, ?, ?)",
+        (
+            (_iso(r["date"]), r["service_id"], int(r["exception_type"]))
+            for r in _rows(archive, "calendar_dates.txt")
+        ),
+    )
+    return {
+        row[0]
+        for row in conn.execute(
+            "SELECT service_id FROM service_calendars "
+            "UNION SELECT service_id FROM calendar_exceptions"
+        )
+    }
+
+
+def _load_stops(conn: sqlite3.Connection, archive: zipfile.ZipFile) -> dict[str, int]:
+    # location_type 0 (or blank) is a place you can board; 1 is a station that contains them.
+    boardable: list[dict[str, str]] = []
+    stations: dict[str, dict[str, str]] = {}
+    for row in _rows(archive, "stops.txt"):
+        kind = row.get("location_type") or "0"
+        if kind == "1":
+            stations[row["stop_id"]] = row
+        elif kind == "0":
+            boardable.append(row)
+
+    places: dict[str, tuple[str, str, int, float, float]] = {}
+    clusters: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    stop_rows = []
+    for key, row in enumerate(boardable, start=1):
+        lat, lon = float(row["stop_lat"]), float(row["stop_lon"])
+        parent = row.get("parent_station") or ""
+        if parent:
+            if parent not in stations:
+                raise FeedError(f"Stop {row['stop_id']} refers to unknown station {parent}.")
+            station = stations[parent]
+            place_id = f"station:{parent}"
+            places[place_id] = (
+                place_id,
+                station["stop_name"],
+                1,
+                float(station["stop_lat"]),
+                float(station["stop_lon"]),
+            )
+        else:
+            # "Oak & 5th" and "5th & Oak" are the same corner.
+            corner = tuple(sorted(row["stop_name"].lower().split(" & ")))
+            near = (
+                p
+                for p in clusters[corner]
+                if metres_between(lat, lon, places[p][3], places[p][4]) <= SAME_PLACE_METRES
+            )
+            place_id = next(near, "")
+            if not place_id:
+                place_id = f"stop:{row['stop_id']}"
+                places[place_id] = (place_id, row["stop_name"], 0, lat, lon)
+                clusters[corner].append(place_id)
+        stop_rows.append((key, row["stop_id"], row["stop_name"], lat, lon, place_id))
+
+    conn.executemany(
+        "INSERT INTO places (place_id, name, is_station, latitude, longitude) "
+        "VALUES (?, ?, ?, ?, ?)",
+        places.values(),
+    )
+    conn.executemany("INSERT INTO stops VALUES (?, ?, ?, ?, ?, ?)", stop_rows)
+    return {row[1]: row[0] for row in stop_rows}
+
+
+def metres_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Haversine straight-line distance. Not a walking distance."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (
+        math.sin((p2 - p1) / 2) ** 2
+        + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6_371_000 * math.asin(math.sqrt(a))
+
+
+def _load_trips(
+    conn: sqlite3.Connection, archive: zipfile.ZipFile, services: set[str]
+) -> dict[str, int]:
+    keys: dict[str, int] = {}
+
+    def rows() -> Iterator[tuple[int, str, str, str, str]]:
+        for key, r in enumerate(_rows(archive, "trips.txt"), start=1):
+            if r["service_id"] not in services:
+                raise FeedError(f"Trip {r['trip_id']} uses unknown service {r['service_id']}.")
+            keys[r["trip_id"]] = key
+            yield key, r["trip_id"], r["route_id"], r["service_id"], r.get("trip_headsign") or ""
+
+    conn.executemany("INSERT INTO trips VALUES (?, ?, ?, ?, ?)", rows())
+    return keys
+
+
+def _load_stop_times(
+    conn: sqlite3.Connection,
+    archive: zipfile.ZipFile,
+    stop_keys: dict[str, int],
+    trip_keys: dict[str, int],
+) -> None:
+    def rows() -> Iterator[tuple[int | None, ...]]:
+        for r in _rows(archive, "stop_times.txt"):
+            trip, stop = trip_keys.get(r["trip_id"]), stop_keys.get(r["stop_id"])
+            if trip is None or stop is None:
+                raise FeedError(
+                    f"stop_times refers to unknown trip {r['trip_id']} or stop {r['stop_id']}."
+                )
+            try:
+                # Blank times are legal at stops the agency does not time.
+                arrival = parse_gtfs_time(r["arrival_time"]) if r["arrival_time"] else None
+                departure = parse_gtfs_time(r["departure_time"]) if r["departure_time"] else None
+            except ValueError as error:
+                raise FeedError(str(error)) from error
+            yield (
+                trip,
+                int(r["stop_sequence"]),
+                stop,
+                arrival,
+                departure,
+                int(r.get("pickup_type") or 0),
+                int(r.get("drop_off_type") or 0),
+            )
+
+    for batch in _batches(rows()):
+        conn.executemany("INSERT INTO stop_times VALUES (?, ?, ?, ?, ?, ?, ?)", batch)
+
+
+def _batches[T](items: Iterable[T]) -> Iterator[list[T]]:
+    iterator = iter(items)
+    while batch := list(islice(iterator, BATCH)):
+        yield batch
+
+
+def _describe_places(conn: sqlite3.Connection) -> None:
+    """Record which routes serve each place: five CTA stations are all called "Western"."""
+    served: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for r in conn.execute(
+        """SELECT DISTINCT s.place_id, r.route_id, r.route_type, r.short_name, r.long_name,
+                  r.color, r.text_color
+           FROM (SELECT DISTINCT st.stop_key, t.route_id
+                 FROM stop_times st JOIN trips t USING (trip_key)) x
+           JOIN stops s USING (stop_key) JOIN routes r USING (route_id)
+           ORDER BY r.route_type, length(r.short_name), r.short_name"""
+    ):
+        served[r[0]].append(route_badge(r[2], r[3], r[4], r[5], r[6]))
+    # A place no trip serves can never be a useful answer to a search.
+    conn.executemany(
+        "UPDATE places SET routes = ? WHERE place_id = ?",
+        ((json.dumps(routes), place) for place, routes in served.items()),
+    )
+    updates = []
+    for place_id, name, is_station, routes in conn.execute(
+        "SELECT place_id, name, is_station, routes FROM places"
+    ).fetchall():
+        labels = [r["label"] for r in json.loads(routes)] if is_station else []
+        updates.append((search_words(" ".join([name, *labels])), place_id))
+    conn.executemany("UPDATE places SET search_text = ? WHERE place_id = ?", updates)
+
+
+def download(url: str, destination: Path) -> None:
+    with httpx.stream("GET", url, follow_redirects=True, timeout=60) as response:
+        response.raise_for_status()
+        size = 0
+        with destination.open("wb") as file:
+            for chunk in response.iter_bytes(1 << 20):
+                size += len(chunk)
+                if size > MAX_ZIP_BYTES:
+                    raise FeedError("The download is larger than allowed.")
+                file.write(chunk)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Import a transit schedule.")
+    parser.add_argument("source", choices=["cta", "file", "synthetic"])
+    parser.add_argument("path", nargs="?", type=Path, help="zip path, for 'file'")
+    args = parser.parse_args()
+    if args.source == "file" and args.path is None:
+        parser.error("'file' needs a path")
+
+    started = time.perf_counter()
+    target = db.active_db_path()
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "feed.zip"
+            if args.source == "cta":
+                print(f"Downloading {CTA_URL} ...")
+                download(CTA_URL, path)
+                import_feed(path, CTA_URL, synthetic=False, target=target)
+            elif args.source == "file":
+                import_feed(args.path, args.path.name, synthetic=False, target=target)
+            else:
+                from app.synthetic import write_feed
+
+                write_feed(path)
+                import_feed(path, "synthetic demo network", synthetic=True, target=target)
+    except (FeedError, httpx.HTTPError, OSError) as error:
+        sys.exit(f"Import failed, the previous schedule is unchanged.\n{error}")
+
+    with db.open_schedule() as conn:
+        feed = dict(conn.execute("SELECT * FROM feed").fetchone())
+    print(json.dumps(feed, indent=2))
+    print(f"Imported in {time.perf_counter() - started:.1f}s -> {target}")
+    if date.fromisoformat(feed["valid_until"]) < date.today():
+        print("WARNING: this schedule has already expired.")
+
+
+if __name__ == "__main__":
+    main()

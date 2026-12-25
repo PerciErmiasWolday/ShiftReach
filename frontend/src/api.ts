@@ -1,0 +1,119 @@
+/** Types mirror the Pydantic models in backend/app/main.py. */
+
+export interface RouteBadge {
+  label: string
+  name: string
+  mode: 'bus' | 'train'
+  color: string
+  text_color: string
+}
+
+export interface Place {
+  place_id: string
+  name: string
+  is_station: boolean
+  routes: RouteBadge[]
+}
+
+export interface Feed {
+  agency_name: string
+  is_synthetic: boolean
+  timezone: string
+  retrieved_at: string
+  valid_from: string
+  valid_until: string
+  is_current: boolean
+}
+
+export interface RideHomeRequest {
+  work_place_id: string
+  home_place_id: string
+  work_date: string
+  shift_end: string
+  ends_next_day: boolean
+  closing_minutes: number
+  walk_to_stop_minutes: number
+  walk_home_minutes: number
+  boarding_buffer_minutes: number
+  max_wait_minutes: number
+  max_commute_minutes: number
+}
+
+export interface Ride {
+  departure: string
+  arrival: string
+  home_at: string
+  from_stop: string
+  to_stop: string
+  headsign: string
+  route: RouteBadge
+}
+
+/** What happens when leaving this many minutes late. `ride` indexes into `rides`. */
+export interface Scenario {
+  delay_minutes: number
+  leaves_work: string
+  reaches_stop: string
+  option_count: number
+  ride: number | null
+  wait_minutes: number | null
+  total_minutes: number | null
+}
+
+export interface Problem {
+  code: 'NO_LATER_SERVICE' | 'MAXIMUM_WAIT_EXCEEDED' | 'MAXIMUM_COMMUTE_EXCEEDED'
+  delay_minutes: number
+  reaches_stop: string
+  missed_departure: string | null
+  next_departure: string | null
+  next_wait_minutes: number | null
+}
+
+export interface RideHome {
+  status:
+    | 'FEASIBLE'
+    | 'LIMITED_OPTIONS'
+    | 'NO_RETURN_OPTION'
+    | 'UNSUPPORTED_ROUTING'
+    | 'OUTSIDE_DATA_COVERAGE'
+  origin: Place
+  destination: Place
+  shift_end: string
+  rides: Ride[]
+  scenarios: Scenario[]
+  max_delay_minutes: number | null
+  checked_delay_minutes: number
+  reached_horizon: boolean
+  last_ride: number | null
+  rides_before_gap: number
+  resumes_at_delay: number | null
+  problem: Problem | null
+  notes: string[]
+  feed: Feed
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, init)
+  } catch {
+    throw new Error('ShiftReach cannot be reached right now. Check your connection and try again.')
+  }
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    const message = (body as { message?: string } | null)?.message
+    throw new Error(message ?? 'The schedule service is not responding, so nothing was checked.')
+  }
+  return body as T
+}
+
+export const getFeed = () => request<Feed>('/data/status')
+export const getExample = () => request<RideHomeRequest>('/example')
+export const searchStops = (q: string, signal?: AbortSignal) =>
+  request<Place[]>(`/stops/search?q=${encodeURIComponent(q)}`, { signal })
+export const checkRideHome = (body: RideHomeRequest) =>
+  request<RideHome>('/shifts/ride-home', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })

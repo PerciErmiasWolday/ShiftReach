@@ -1,0 +1,112 @@
+@import '@fontsource/big-shoulders-display/700.css';
+@import '@fontsource/big-shoulders-display/800.css';
+@import '@fontsource/libre-franklin/400.css';
+@import '@fontsource/libre-franklin/500.css';
+@import '@fontsource/libre-franklin/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ink: #15181d; /* text, buttons, map lines */
+    --soft: #4a545d; /* lightest allowed for readable text */
+    --rule: #c3ced4;
+    --sky: #a5d2e6; /* lake blue: "you can get home" */
+    --sky-pale: #e6f2f7;
+    --lamp: #ffc933; /* platform heat lamp: "tight", and whatever is selected */
+    --signal: #c2281a; /* only for the last ride and errors */
+    --focus: var(--ink);
+    --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+    --font-ui: 'Libre Franklin', 'Franklin Gothic', Arial, sans-serif;
+  }
+
+  html {
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[80rem] px-5 md:px-10;
+  }
+  .headline {
+    @apply font-display font-black leading-none;
+    text-wrap: balance;
+  }
+  .subhead {
+    @apply font-display text-[2.25rem] font-black leading-none md:text-[2.75rem];
+  }
+  .field {
+    @apply h-[3.25rem] w-full rounded-none border-2 border-ink bg-white px-3 text-base text-ink placeholder:text-soft;
+  }
+  .btn {
+    @apply inline-flex min-h-[3.25rem] items-center justify-center gap-3 bg-ink px-6 text-base font-semibold text-white hover:bg-lamp hover:text-ink;
+  }
+  .text-link {
+    @apply font-semibold underline decoration-2 underline-offset-4 hover:decoration-4;
+  }
+
+  /* Colour bands. On ink, the focus ring has to turn white to be seen. */
+  .on-ink {
+    --focus: #fff;
+    @apply bg-ink text-white;
+  }
+
+  .hatch {
+    background-image: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 7px);
+  }
+
+  /*
+   * The delay slider, drawn as a map line with a station marker for a handle. The line is solid
+   * for as long as you can still get home; --cut is where that ends, as a fraction of the line.
+   */
+  .line-slider {
+    --stop: calc(1rem + (100% - 2rem) * var(--cut));
+    @apply h-12 w-full cursor-pointer appearance-none bg-transparent;
+    background: linear-gradient(to right, var(--ink) var(--stop), var(--rule) var(--stop)) center /
+      100% 10px no-repeat;
+  }
+  .line-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 2rem;
+    height: 2rem;
+    border: 7px solid var(--ink);
+    border-radius: 50%;
+    background: var(--lamp);
+  }
+  .line-slider::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 2rem;
+    height: 2rem;
+    border: 7px solid var(--ink);
+    border-radius: 50%;
+    background: var(--lamp);
+  }
+
+  .train-arrives {
+    animation: arrive 1.6s cubic-bezier(0.15, 0.7, 0.25, 1);
+  }
+  @keyframes arrive {
+    from {
+      transform: translateX(-620px);
+    }
+  }
+}
