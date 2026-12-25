@@ -2,10 +2,10 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
-from app.planner.calendar import ONE_DAY, Occurrence, expand, split_by_day, to_utc
+from app.planner.calendar import ONE_DAY, Occurrence, expand, instants, split_by_day
 from app.planner.conflicts import spell
 from app.planner.earnings import CENT, ZERO, PaidPart, Tally, pay_for
 from app.planner.models import Commitment, Paycheck, Plan, Record
@@ -39,15 +39,16 @@ def recorded_pay(record: Record, tz: ZoneInfo) -> list[PaidPart]:
         id=record.id, kind="appointment", date=record.date, start=record.start, end=record.end,
         hourly_override=record.hourly, break_minutes=record.break_minutes,
     )  # fmt: skip
-    end_day = record.date if record.end > record.start else record.date + ONE_DAY
+    start, end = instants(record.date, record.start, record.end, tz)
     shift = Occurrence(
-        commitment=worked, date=record.date, start=to_utc(record.date, record.start, tz),
-        end=to_utc(end_day, record.end, tz), employer=None, role=None,
+        commitment=worked, date=record.date, start=start, end=end, employer=None, role=None,
     )  # fmt: skip
     parts = pay_for(shift, tz)
     if record.extra_minutes:
         extra = record.extra_minutes
-        gross = None if record.hourly is None else (record.hourly * extra / 60).quantize(CENT)
+        gross = None
+        if record.hourly is not None:
+            gross = (record.hourly * extra / 60).quantize(CENT, ROUND_HALF_UP)
         parts.append(PaidPart(record.date, extra, record.hourly, gross))
     return parts
 

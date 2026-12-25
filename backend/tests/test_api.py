@@ -72,13 +72,19 @@ def test_missing_schedule_is_503(
     assert (reply.status_code, reply.json()["code"]) == (503, "GTFS_FEED_UNAVAILABLE")
 
 
-def test_schedule_from_an_older_version_asks_for_a_new_import(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_schedule_from_an_older_version_is_not_used(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     sqlite3.connect(tmp_path / "schedule.sqlite3").executescript("CREATE TABLE feed (x);")
     monkeypatch.setattr(db, "DATA_DIR", tmp_path)
     reply = client.get("/api/v1/health")
-    assert reply.status_code == 503 and "Import it again" in reply.json()["message"]
+    assert (reply.status_code, reply.json()["code"]) == (503, "GTFS_FEED_UNAVAILABLE")
+    # The operator is told what to run; the reader is not shown commands.
+    assert "older version" in caplog.text and "python -m app.ingest cta" in caplog.text
+    assert "python" not in reply.json()["message"]
 
 
 def test_ride_home_with_a_change(client: TestClient) -> None:

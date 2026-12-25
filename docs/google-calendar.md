@@ -19,6 +19,19 @@ can create.
    VITE_GOOGLE_CLIENT_ID=your-id.apps.googleusercontent.com
    ```
 
+**Choose who may connect.** Google offers these choices under "Audience"
+([Google's explanation](https://support.google.com/cloud/answer/15549945)):
+
+| Choice | Who | Limits |
+|---|---|---|
+| Testing | Up to 100 people you list | Each has to connect again after 7 days |
+| In production, not verified | Anyone, but at most 100 in total | Google shows a warning first |
+| In production, verified | Anyone | [Google's review](https://support.google.com/cloud/answer/13464321), with a demo video |
+| Personal | Google describes this for your own use | No expiry or review, and it cannot be changed later |
+
+Testing suits a small beta. Being asked to connect again is normal, since ShiftRun keeps no sign-in.
+The Calendar API's standard level is [free](https://developers.google.com/workspace/calendar/api/guides/quota).
+
 A client ID is public by design. **Do not create or paste a client secret**: this app has no use for one.
 Before people outside your test-user list can connect, Google must verify the app.
 
@@ -37,6 +50,10 @@ Before people outside your test-user list can connect, Google must verify the ap
 
 ## WhenToWork
 
-If a WhenToWork schedule already appears in one of your calendars, import that calendar and answer
-"What are these?" once per kind of shift. WhenToWork's help site could not be reached while this was
-written, so its export steps are not described here. ShiftRun does not log in to WhenToWork.
+[WhenToWork's own FAQ](https://whentowork.com/faq.htm) says employees "can also export their own personal
+schedule to Google Calendar", and that it updates when a schedule is published or changed. Turn that on in
+WhenToWork, then import that calendar here and answer "What are these?" once per kind of shift. To pick
+up later changes, import again.
+
+This has not been tried with a real WhenToWork account, and its help site could not be reached, so the
+exact menu steps are not described. ShiftRun does not log in to WhenToWork.

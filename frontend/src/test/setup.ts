@@ -6,11 +6,15 @@ import { afterEach, vi } from 'vitest'
 configure({ asyncUtilTimeout: 5000 })
 
 // jsdom has no modal dialogs. Opening and closing is all the tests need.
+// Like a browser: closing gives focus back, but only while the dialog is still on the page.
+const openers = new WeakMap<HTMLDialogElement, HTMLElement>()
 HTMLDialogElement.prototype.showModal = function () {
+  if (document.activeElement instanceof HTMLElement) openers.set(this, document.activeElement)
   this.open = true
 }
 HTMLDialogElement.prototype.close = function () {
   this.open = false
+  if (this.isConnected) openers.get(this)?.focus()
 }
 
 afterEach(() => {

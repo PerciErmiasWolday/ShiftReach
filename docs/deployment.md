@@ -20,7 +20,8 @@ Until the first download finishes, planning works and rides say that no schedule
 
 `python -m app.ingest refresh` asks CTA when its feed last changed and downloads it only if it is newer.
 A new schedule replaces the old one only if it loads without errors, covers today, and has at least half
-as many trips as before. Otherwise the old one stays and the log says why. The web container looks
+as many trips as before. Otherwise the old one stays and the log says why. A damaged file counts as
+missing: planning keeps working, and the next check replaces it. The web container looks
 for a new file every minute and loads it by itself, so there is no restart.
 
 Without Docker, run that command daily from cron.
@@ -32,7 +33,7 @@ Without Docker, run that command daily from cron.
 | 1 GB of memory for web | About 320 MB in use with the CTA schedule loaded |
 | 2 GB of disk that survives restarts | A 310 MB schedule, a second copy during import, and the download |
 | One web process | Each one holds its own copy of the timetable |
-| HTTPS in front | The plan travels to the server with every question. Google sign-in requires it too |
+| HTTPS in front | Required. The plan travels to the server with every question, and without HTTPS browsers switch off a feature that adding jobs and shifts needs |
 | A request limit in front | ShiftRun caps the size of a request, not how many one visitor sends |
 
 `compose.yaml` listens on this computer only. That is deliberate: put a proxy such as Caddy in front

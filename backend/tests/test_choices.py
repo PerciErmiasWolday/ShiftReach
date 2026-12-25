@@ -154,6 +154,15 @@ def test_goal_from_the_brief() -> None:
     assert goal["remaining"] == "0.00" and goal["more_work"] == []
 
 
+def test_a_goal_met_only_by_shifts_that_clash_says_so() -> None:
+    plan = make(
+        [shift("a", 0, "09:00", "14:00"), shift("b", 0, "12:00", "17:00")],
+        goals=[{"id": "g", "period": "week", "amount": "150"}],
+    )
+    (goal,) = post("earnings/outlook", plan=plan, today=MONDAY)["goals"]
+    assert (goal["projected"], goal["remaining"], goal["clashing"]) == ("200.00", "0.00", "200.00")
+
+
 def test_pay_period_counts_only_its_own_days_and_job() -> None:
     employers = [
         job("a", "20") | {"pay_period": {"every": "two_weeks", "starts": day(-7)}},
@@ -197,6 +206,12 @@ def test_pay_stub_against_recorded_hours() -> None:
     assert (result["minutes_difference"], result["gross_difference"]) == (-30, "-10.00")
     assert "The pay stub has 30 min fewer than your hours." in result["notes"]
     assert "Breaks were longer than planned on 1 shift." in result["notes"]
+
+
+def test_extra_paid_time_is_rounded_like_all_other_pay() -> None:
+    extra = record(0, "09:00", "13:00", hourly="17.50", extra_minutes=45)  # 13.125
+    result = check([extra, record(1, "09:00", "13:00", worked=False)])
+    assert result["expected"] == {"minutes": 285, "gross": "83.13"}
 
 
 def test_missing_records_and_a_different_rate_are_named_not_judged() -> None:

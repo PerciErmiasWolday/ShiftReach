@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 /**
  * A panel that slides over the page. It is a native modal <dialog>, so the browser handles focus
@@ -16,10 +16,18 @@ export function Sheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
-  useEffect(() => {
+  // A layout effect, because it is undone before the dialog leaves the page. Closed any later, it
+  // can no longer hand focus back, and keyboard users start again from the top.
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
-    return () => element?.close()
+    return () => {
+      element?.close()
+      // What opened it may be gone too, such as a shift that was just deleted.
+      setTimeout(() => {
+        if (document.activeElement === document.body) document.getElementById('main')?.focus()
+      })
+    }
   }, [])
   return (
     <dialog ref={dialog} aria-labelledby={heading} onCancel={onClose} className="sheet">

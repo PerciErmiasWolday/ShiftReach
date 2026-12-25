@@ -7,6 +7,7 @@ swaps it in with an atomic rename, so:
     never be mixed.
 """
 
+import logging
 import os
 import sqlite3
 from pathlib import Path
@@ -17,6 +18,7 @@ DATA_DIR = Path(os.environ.get("SHIFTREACH_DATA_DIR", Path(__file__).parents[2] 
 
 
 # Raise this when SCHEMA changes, so that an older file asks to be re-imported.
+logger = logging.getLogger(__name__)
 SCHEMA_VERSION = 3
 
 
@@ -141,24 +143,30 @@ CREATE INDEX idx_trips_service ON trips (service_id);
 """
 
 
+def unavailable(reason: str) -> AppError:
+    """The log says what the operator should do. The reader is told what it means for them."""
+    logger.warning("%s Import one with: python -m app.ingest cta", reason)
+    return AppError(
+        "GTFS_FEED_UNAVAILABLE",
+        "The CTA schedule is not available right now, so rides cannot be checked. "
+        "Your shifts and pay still work.",
+        status=503,
+    )
+
+
 def open_schedule(path: Path | None = None) -> sqlite3.Connection:
     """Open the active schedule read-only."""
     path = path or active_db_path()
     if not path.exists():
-        raise AppError(
-            "GTFS_FEED_UNAVAILABLE",
-            "No transit schedule has been loaded yet, so rides cannot be checked. "
-            "Import one with: python -m app.ingest cta",
-            status=503,
-        )
+        raise unavailable("No transit schedule has been loaded.")
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    except sqlite3.DatabaseError as error:
         conn.close()
-        raise AppError(
-            "GTFS_FEED_UNAVAILABLE",
-            "The loaded schedule was made by an older version of ShiftRun. "
-            "Import it again with: python -m app.ingest cta",
-            status=503,
-        )
+        raise unavailable("The schedule file is damaged.") from error
+    if version != SCHEMA_VERSION:
+        conn.close()
+        raise unavailable("The schedule was made by an older version of ShiftRun.")
     return conn

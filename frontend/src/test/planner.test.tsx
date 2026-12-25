@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
+import { GoalProgress } from '../components/Goals'
 import { addDays, chicagoToday, minutesBetween, money, weekStart } from '../format'
 import { rateOn } from '../planner/drafts'
 import { deleteEmployer, deleteLocation, saveOneDate, setTravel } from '../planner/edit'
@@ -348,4 +349,39 @@ test('a what-if between one place and itself says what is wrong', async () => {
   await user.selectOptions(screen.getByLabelText('From'), place)
   await user.selectOptions(screen.getByLabelText('To'), place)
   expect(screen.getByRole('alert')).toHaveTextContent('Choose two different places.')
+})
+
+test('closing a form puts the keyboard back where it was', async () => {
+  const user = userEvent.setup()
+  show('/jobs')
+  await addJob('Library', '16.50')
+  expect(screen.getByRole('button', { name: 'Add a job' })).toHaveFocus()
+  // The button that opened this one goes away with the job.
+  await user.click(screen.getByRole('button', { name: 'Edit Library' }))
+  await user.click(screen.getByRole('button', { name: 'Delete job' }))
+  await waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
+})
+
+test('a goal is not called reached when shifts that clash are counted', () => {
+  const goal = {
+    id: 'g',
+    period: 'week' as const,
+    amount: '150',
+    employer_id: null,
+    after_travel: false,
+  }
+  const result = {
+    id: 'g',
+    first: MONDAY,
+    last: '2027-01-10',
+    target: '150',
+    projected: '200.00',
+    clashing: '200.00',
+    remaining: '0.00',
+    optional: '0.00',
+    more_work: [],
+  }
+  render(<GoalProgress goal={goal} result={result} />)
+  expect(screen.queryByText('Your confirmed shifts reach it.')).toBeNull()
+  expect(screen.getByText(/from shifts that clash, so sort those out first/)).toBeInTheDocument()
 })

@@ -75,6 +75,19 @@ def test_refresh_downloads_only_when_the_agency_has_published(
 
 
 @pytest.mark.usefixtures("today_is_covered")
+@pytest.mark.parametrize("where", [0, 30_000])
+def test_refresh_replaces_a_damaged_schedule(agency: Agency, tmp_path: Path, where: int) -> None:
+    target = tmp_path / "schedule.sqlite3"
+    refresh(target, URL)
+    with target.open("r+b") as file:  # as a full disk or a failing one might leave it
+        file.seek(where)
+        file.write(b"x" * 20_000)
+    assert active_feed(target) is None
+    assert refresh(target, URL) and agency.downloads == 2
+    assert active_feed(target)
+
+
+@pytest.mark.usefixtures("today_is_covered")
 def test_refresh_refuses_a_feed_that_lost_most_of_its_trips(agency: Agency, tmp_path: Path) -> None:
     target = tmp_path / "schedule.sqlite3"
     refresh(target, URL)

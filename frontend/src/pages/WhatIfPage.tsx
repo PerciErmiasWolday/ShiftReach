@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { compareWeeks } from '../api'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { ClashNote } from '../components/ClashNote'
 import { ConflictList } from '../components/ConflictList'
 import { Field, MinutesInput, MoneyInput } from '../components/Field'
 import { OptimizeTabs } from '../components/Tabs'
@@ -337,6 +338,7 @@ function Difference({ data }: { data: Comparison }) {
           ))}
         </tbody>
       </table>
+      <ClashNote clashing={after.clashing} />
       {data.new_conflicts.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-2 font-display text-2xl font-black">New problems</h2>

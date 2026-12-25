@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { ClashNote } from '../components/ClashNote'
 import { GoalProgress } from '../components/Goals'
 import { RouteSummary } from '../components/Legs'
 import { TrainScene } from '../components/TrainScene'
@@ -146,6 +147,7 @@ function Dashboard({ week }: { week: Week }) {
                 </div>
               ))}
             </dl>
+            <ClashNote clashing={pay.clashing} />
             {pay.optional_rivals > 0 && (
               <p className="mt-3">
                 {pay.optional_rivals} optional shifts clash only with each other.{' '}

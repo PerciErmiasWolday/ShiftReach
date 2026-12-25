@@ -481,8 +481,10 @@ def download(url: str, destination: Path) -> None:
 def active_feed(target: Path) -> dict[str, Any] | None:
     try:
         with closing(db.open_schedule(target)) as conn:
+            if conn.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                return None
             return dict(conn.execute("SELECT * FROM feed").fetchone())
-    except AppError:  # none yet, or from an older version
+    except (AppError, sqlite3.DatabaseError):  # none yet, from an older version, or damaged
         return None
 
 

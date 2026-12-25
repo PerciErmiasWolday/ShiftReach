@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { chooseShifts } from '../api'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { ClashNote } from '../components/ClashNote'
 import { CommitmentEditor } from '../components/CommitmentEditor'
 import { ConflictList } from '../components/ConflictList'
 import { Field, MoneyInput } from '../components/Field'
@@ -164,7 +165,10 @@ function Answer({ data, priority }: { data: Recommendation; priority: Priority }
               : 'What you already have does better on what you asked for, or nothing else fits.'}
             {beatsSingle &&
               ` ${single.title} pays the most for one shift, ${money(single.gross)}, but these together pay more.`}
-            {data.target_reached === true && ' That reaches your amount.'}
+            {data.target_reached === true &&
+              (best.earnings.clashing.minutes
+                ? ' That would reach your amount, if you could work every shift.'
+                : ' That reaches your amount.')}
             {data.target_reached === false &&
               ` Even so, the week comes to ${money(best.earnings.confirmed.gross)}, short of your amount.`}
           </p>
@@ -234,6 +238,7 @@ function Answer({ data, priority }: { data: Recommendation; priority: Priority }
           <ConflictList conflicts={best.conflicts} />
         </section>
       )}
+      <ClashNote clashing={best.earnings.clashing} />
       <Options data={data} priority={priority} names={names} />
       {others.length === 0 && (
         <p className="mt-3 text-soft">
@@ -268,7 +273,7 @@ function Options({
         <caption className="subhead pb-3 text-left">Side by side</caption>
         <thead>
           <tr className="border-b-8 border-ink text-sm">
-            {['If you want', 'Take', 'Work', 'Travel', 'Pay', 'After travel', 'Per hour'].map(
+            {['If you want', 'Take', 'Pay', 'After travel', 'Per hour', 'Work', 'Travel'].map(
               (h, i) => (
                 <th
                   key={h}
@@ -289,13 +294,13 @@ function Options({
                 {i === 1 && <span className="sr-only">, chosen for {PRIORITIES[priority]}</span>}
               </th>
               <td className="px-3 text-left">{r.take}</td>
-              <td className="whitespace-nowrap px-3">{duration(r.pay.confirmed.minutes)}</td>
-              <td className="whitespace-nowrap px-3">{duration(r.pay.travel.minutes)}</td>
               <td className="px-3 font-semibold">{money(r.pay.confirmed.gross)}</td>
               <td className="px-3">{money(r.pay.after_travel)}</td>
               <td className="px-3">
                 {r.pay.hourly_after_travel ? money(r.pay.hourly_after_travel) : 'None'}
               </td>
+              <td className="whitespace-nowrap px-3">{duration(r.pay.confirmed.minutes)}</td>
+              <td className="whitespace-nowrap px-3">{duration(r.pay.travel.minutes)}</td>
             </tr>
           ))}
         </tbody>

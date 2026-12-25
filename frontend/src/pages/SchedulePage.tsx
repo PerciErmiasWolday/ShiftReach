@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
+import { ClashNote } from '../components/ClashNote'
 import { CommitmentEditor } from '../components/CommitmentEditor'
 import { ConflictList } from '../components/ConflictList'
 import { MonthGrid } from '../components/MonthGrid'
@@ -126,6 +127,7 @@ export function SchedulePage({ week }: { week: Week }) {
               )
             })}
           </dl>
+          <ClashNote clashing={data.earnings.clashing} />
           {data.conflicts.length > 0 && (
             <section className="mt-7" aria-labelledby="clashes">
               <h2 id="clashes" className="mb-2 font-display text-2xl font-black">

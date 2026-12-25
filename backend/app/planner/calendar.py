@@ -71,6 +71,18 @@ def to_utc(day: date, clock: time, tz: ZoneInfo) -> datetime:
     return datetime.combine(day, clock.replace(tzinfo=None), tzinfo=tz).astimezone(UTC)
 
 
+def instants(day: date, start: time, end: time, tz: ZoneInfo) -> tuple[datetime, datetime]:
+    """When something with these clock times really begins and ends. An end at or before the start
+    is on the next day."""
+    begins = to_utc(day, start, tz)
+    ends = to_utc(day if end > start else day + ONE_DAY, end, tz)
+    if ends <= begins:
+        # 2:30 to 3:00 on the night the clocks jump from 2:00 to 3:00. The start moves past the
+        # end, so keep the length that was typed instead of losing the item.
+        ends = begins + (datetime.combine(day, end) - datetime.combine(day, start))
+    return begins, ends
+
+
 def happens_on(c: Commitment, day: date) -> bool:
     if day in c.skip_dates:
         return False
@@ -94,12 +106,7 @@ def expand(plan: Plan, first: date, last: date) -> list[Occurrence]:
         day = first
         while day <= last:
             if happens_on(c, day):
-                end_day = day if c.end > c.start else day + ONE_DAY
-                start, end = to_utc(day, c.start, tz), to_utc(end_day, c.end, tz)
-                if end <= start:
-                    # 2:30 to 3:00 on the night the clocks jump from 2:00 to 3:00. The start moves
-                    # past the end, so keep the length that was typed instead of losing the item.
-                    end = start + (datetime.combine(day, c.end) - datetime.combine(day, c.start))
+                start, end = instants(day, c.start, c.end, tz)
                 found.append(
                     Occurrence(
                         commitment=c,

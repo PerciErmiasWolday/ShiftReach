@@ -45,6 +45,7 @@ class GoalOut(BaseModel):
     last: date
     target: Decimal
     projected: Decimal
+    clashing: Decimal  # part of `projected` that may not all be earned
     remaining: Decimal
     optional: Decimal  # from optional shifts that fit
     more_work: list[MoreWorkOut]
@@ -115,7 +116,8 @@ def outlook(body: OutlookIn) -> OutlookOut:
             goals.append(
                 GoalOut(
                     id=goal.id, first=first, last=last, target=goal.amount, projected=projected,
-                    remaining=remaining, optional=result.earnings.optional.gross,
+                    clashing=result.earnings.clashing.gross, remaining=remaining,
+                    optional=result.earnings.optional.gross,
                     more_work=[
                         MoreWorkOut(employer_id=e, role_id=r, hourly=rate,
                                     minutes=minutes_to_earn(remaining, rate))

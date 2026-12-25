@@ -38,6 +38,8 @@ Reviewed December 25, 2026, by reading the code and testing the built container 
 | Colour | Clashes and statuses are always written in words too |
 | Motion | None when the system asks for less |
 
+Closing a form now returns the keyboard to the button that opened it, in Chrome and Firefox.
+
 Fixed during the review: date fields lost their focus ring on the calendar button, and the footer link was
 too small.
 
@@ -45,6 +47,6 @@ too small.
 
 - No one has used it with a screen reader yet. Automated scans find only some problems. VoiceOver on
   the schedule grid is the first thing to try.
-- Only Chrome was tested, not Safari or Firefox.
+- Firefox and WebKit, the engine in Safari, were tested by script. Safari on a real iPhone was not.
 - Step-free trips follow CTA's markings, not live elevator status, and walks between stops are not
   checked for kerbs or slopes.

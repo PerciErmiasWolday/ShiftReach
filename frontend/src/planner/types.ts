@@ -279,6 +279,7 @@ export interface Outlook {
     last: string
     target: string
     projected: string
+    clashing: string
     remaining: string
     optional: string
     more_work: { employer_id: string; role_id: string; hourly: string; minutes: number }[]

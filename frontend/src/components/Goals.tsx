@@ -37,11 +37,20 @@ export function GoalProgress({ goal, result }: { goal: Goal; result: Outlook['go
         {money(result.projected)} planned from {dateLabel(result.first)} to {dateLabel(result.last)}
         .{' '}
         {reached ? (
-          <strong className="font-semibold">Your confirmed shifts reach it.</strong>
+          <strong className="font-semibold">
+            {Number(result.clashing) > 0
+              ? 'That would reach it, if you could work every shift.'
+              : 'Your confirmed shifts reach it.'}
+          </strong>
         ) : (
           <strong className="font-semibold">{money(result.remaining)} to go.</strong>
         )}
       </p>
+      {Number(result.clashing) > 0 && (
+        <p className="mt-1">
+          {money(result.clashing)} of it is from shifts that clash, so sort those out first.
+        </p>
+      )}
       {!reached && result.more_work.length > 0 && (
         <details>
           <summary className="w-fit cursor-pointer py-2">What that would take</summary>

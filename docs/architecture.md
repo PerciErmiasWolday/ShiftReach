@@ -99,7 +99,8 @@ the plan to `POST /api/v1/schedule/analyze`, which answers and forgets it.
   reloading the same trips. Analysing a new week fell from 5.7 s to 0.3 s, with identical output.
 - **Direct rides stay first on the ride-home page.** Journeys with changes fill gaps only, so
   answers from before milestone 2 did not change.
-- **Schema version.** A database from an older version is refused with "Import it again".
+- **Schema version.** A database from an older version is refused, and the log says to import it again. So is a damaged file,
+  which the next automatic refresh replaces.
 
 Measured on a laptop with the full CTA feed: loading everything 2.8 s (in the background at startup),
 a new week 0.3 s, the same week again a few milliseconds, one trip search about 0.3 s including the
