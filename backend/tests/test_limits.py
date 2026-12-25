@@ -168,7 +168,7 @@ def crowd(n: int, **more: Any) -> dict[str, Any]:
 
 def test_the_deadline_reaches_the_planner(monkeypatch: pytest.MonkeyPatch) -> None:
     # Every look at the clock finds a minute gone, so time is up at the first check.
-    minutes = itertools.count(0, 60)
+    minutes = itertools.count(time.monotonic(), 60)
     monkeypatch.setattr(limits, "time", SimpleNamespace(monotonic=lambda: next(minutes)))
     reply = client.post(ANALYZE, json={"plan": crowd(1), "start": "2027-01-04"})
     assert (reply.status_code, reply.json()["code"]) == (503, "TOO_LONG")

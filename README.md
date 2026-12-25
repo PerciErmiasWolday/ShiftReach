@@ -24,6 +24,8 @@ rides home against the official Chicago Transit Authority schedule.
   [set up](docs/google-calendar.md). You see every change first; importing again only updates.
 - **Commute**: for one shift, the last CTA ride home and how late you can leave. Or plan any trip,
   leaving at or arriving by a time, with up to three changes. Both can be limited to step-free trips.
+- **Backups and help**: download, check and restore a copy of everything; a help page with first steps,
+  limits, and a way to report problems that sends nothing by itself.
 - **Your own ways to travel**: give a time, a price and how you go (on foot, bike, car, shared ride).
   ShiftRun warns you when your car or bike would be somewhere else.
 
@@ -37,13 +39,13 @@ Needs Python 3.12+ and Node 22+.
 # 1. Backend
 cd backend
 python3.12 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+.venv/bin/pip install -c constraints.txt -e '.[dev]'
 .venv/bin/python -m app.ingest cta      # downloads ~100 MB, builds a ~310 MB database, about a minute
 .venv/bin/uvicorn app.main:app --port 8000 --no-access-log
 
 # 2. Frontend, in a second terminal
 cd frontend
-npm install
+npm ci
 npm run dev                             # http://localhost:5173
 ```
 
@@ -59,7 +61,18 @@ one stays active. API documentation is at http://localhost:8000/docs.
 docker compose up --build               # http://localhost:8080
 ```
 
-This downloads the CTA schedule and then keeps it up to date. See [docs/deployment.md](docs/deployment.md).
+This downloads the CTA schedule and then keeps it up to date.
+
+## Put it online, and test it with people
+
+| | |
+|---|---|
+| [Release readiness](docs/release-readiness.md) | What works, what is left, what only you can do |
+| [Deployment](docs/deployment.md) | Hosts and prices, steps, watching it, going back |
+| [Private GitHub repository](docs/github.md) | Publishing the code safely |
+| [Google Calendar and WhenToWork](docs/google-calendar.md) | Connecting a real account |
+| [Beta plan](docs/beta-plan.md) and [guide for testers](docs/beta-guide.md) | Who, what to ask, what to measure |
+| [Changes](CHANGELOG.md) | By version |
 
 ## Check it
 
@@ -88,13 +101,14 @@ was checked for accessibility, is in [docs/privacy-and-accessibility.md](docs/pr
   [docs/google-calendar.md](docs/google-calendar.md).
 - **All-day and multi-day events** are listed but not imported.
 - **One browser.** There is no sync between devices. Settings has a backup and restore.
+- **Not for plain http.** It works there, but others on the network could read what you send. The page says so.
 - **Scheduled, not live.** Delays and cancellations are invisible to it.
 - **Walks between stops are straight-line estimates**, up to 400 m. A river in the way makes one too short.
 - **Step-free trips rely on CTA's own markings.** Elevators that are out of service are not known.
 - **CTA only.** Metra and Pace are not included. Walking, cycling and driving use the times you enter.
 - A bus that turns into another route at the end of the line counts as a change.
 - Your own travel estimate always replaces the schedule for that pair of places.
-- The server needs about 300 MB of memory for the full CTA schedule.
+- The server needs about 330 MB of memory for the full CTA schedule.
 - Results stop at the end of the published schedule.
 - A scheduled ride says nothing about how safe a stop or a walk is.
 

@@ -11,12 +11,19 @@ Reviewed December 25, 2026, by reading the code and testing the built container 
 | Google Calendar events | From Google to the browser, then as a calendar file above | Only what the user imports |
 | Google sign-in token | The page's memory | Gone when the tab closes |
 | Trip and ride-home questions | Sent in the request body, never in an address | In that tab's history only |
+| Stop searches | In the address of the request, such as `?q=belmont` | No. The access log is off, but a host's own log could hold them |
+| A visitor's network address | The server's memory, to limit requests | Forgotten about a minute after the last request |
+| When a copy was last downloaded, and what was dismissed | The device | Until "Delete everything" |
+| Test notes: times and counts, no names, places or pay | The device, only if switched on under Help | Until switched off |
+| Reports | Written on the Help page, sent by the person's own email or form | Wherever they send them |
 
 - No accounts, cookies, analytics or adverts. Fonts come from ShiftRun itself.
 - No third party is contacted unless Google Calendar is set up and the import page is used.
 - The access log is off. Error replies never contain what was typed, and API replies are marked `no-store`.
 - Location access is switched off by a header, so the page cannot even ask.
-- Delete everything, and download a copy, are both in Settings.
+- Delete everything, and download a copy, are both in Settings. Restoring asks first and can be undone.
+- A backup holds only what the person entered. A Google sign-in is never in it; the calendar's identifier is, and for a
+  main calendar that is a Google address.
 
 **What remains**
 

@@ -56,6 +56,8 @@ flowchart LR
 | `importer/compare.py` | What would importing change, and who changed what? | file formats, HTTP |
 | `planner/api.py` | The analyze endpoint: shape one calculation as JSON | storage |
 | `web.py` | Built pages, size limit, security headers | the API's meaning |
+| `limits.py` | Requests per visitor, questions at once, time and size of one question | the API's meaning |
+| `freshness.py` | The refresh job's note, and what an operator should look at | routing, HTTP |
 | `main.py` | Validate input, shape output | transit rules |
 | `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
 | `frontend/src` | Ask and display | routing, pay or clash rules |
@@ -201,7 +203,9 @@ erDiagram
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/v1/health`, `/data/status` | Loaded feed, coverage, freshness |
+| `GET /api/v1/health` | Version, loaded feed, and what needs attention. 503 without a schedule |
+| `GET /api/v1/health/live` | The process is up, for the container and the host |
+| `GET /api/v1/data/status` | Loaded feed and coverage |
 | `GET /api/v1/stops/search?q=` | Stop autocomplete |
 | `GET /api/v1/example` | A sample question for the loaded feed |
 | `POST /api/v1/journeys/search` | Trips between two stops, leaving at or arriving by a time |

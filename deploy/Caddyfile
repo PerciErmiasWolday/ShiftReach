@@ -1,0 +1,13 @@
+# HTTPS for ShiftRun on your own server. Caddy gets and renews the certificate by itself.
+# It writes no access log unless told to, so visitors' addresses are not kept.
+{$SHIFTRUN_DOMAIN} {
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy web:8000 {
+		# Caddy sets X-Forwarded-For itself and drops whatever the visitor sent.
+		transport http {
+			response_header_timeout 60s
+		}
+	}
+}

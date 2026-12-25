@@ -3,6 +3,7 @@
 !backend/constraints.txt
 !backend/app
 !frontend
+!deploy/start-single.sh
 **/__pycache__
 **/node_modules
 **/dist

@@ -84,7 +84,7 @@ class Allowance:
     def wait_for(self, visitor: str, now: float) -> float:
         """Uses one request. Returns 0, or how many seconds until there is one to use."""
         left, then = self.buckets.pop(visitor, (self.most, now))
-        left = min(self.most, left + (now - then) * self.per_second)
+        left = min(self.most, left + max(0.0, now - then) * self.per_second)
         allowed = left >= 1
         self.buckets[visitor] = (left - 1 if allowed else left, now)
         # Oldest first, since every visit moves its bucket to the end. A bucket untouched for a

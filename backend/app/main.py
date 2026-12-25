@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.middleware.gzip import GZipMiddleware
 
 from app import VERSION, synthetic
 from app.db import active_db_path, open_schedule
@@ -82,6 +83,7 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None if WEB_DIR else "/openapi.json",
 )
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 # Pages and API share one address, so no other site is given access and there are no CORS headers.
 app.add_middleware(RequestLimits, **from_environment())
 app.add_middleware(Guard)  # added last, so it runs first

@@ -1,5 +1,8 @@
 # Readiness audit, December 25, 2026
 
+> Written before version 0.4. What has been done about its blockers since is in
+> [release-readiness.md](release-readiness.md).
+
 Is ShiftRun ready for a private beta with real workers? This report covers the code up to commit `563a1a4`.
 
 ## 1. Summary

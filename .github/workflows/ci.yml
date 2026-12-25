@@ -39,12 +39,17 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm audit --audit-level=high
 
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t shiftrun .
+      - run: docker build --target app -t shiftrun .
+      - run: docker build --target single -t shiftrun-single .
       # The made-up network, so CI does not download 100 MB from CTA on every push.
       - run: sh scripts/check-container.sh
+      - run: sh scripts/check-container.sh single
+      - run: docker compose -f compose.yaml -f compose.https.yaml config --quiet
+        env: { SHIFTRUN_DOMAIN: example.com }

@@ -1,59 +1,113 @@
-# Connecting Google Calendar
+# Connecting Google Calendar and WhenToWork
 
-The code is written and tested against made-up replies that follow Google's documentation. It has
-**not been run against a real Google account**, because that needs a client ID only the project owner
-can create.
+The code is finished and was tested in a browser against simulated replies that follow Google's documentation. It has
+**not been run against a real Google account**: that needs a client ID only you can create. It takes about 15 minutes.
 
-## What you need to do
+You will not be asked for a password, and nothing secret goes into the project.
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project.
-2. Turn on the **Google Calendar API**.
-3. Set up the OAuth consent screen. Add these two scopes, and add yourself as a test user:
-   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly`: see your list of calendars
-   - `https://www.googleapis.com/auth/calendar.events.readonly`: read events
-4. Create an **OAuth client ID** of type **Web application**. Under "Authorized JavaScript origins",
-   add `http://localhost:5173`, and later your real address. No redirect address is needed.
-5. Create `frontend/.env.local` (git ignores it) with the ID, then restart `npm run dev`:
+## Choose who may connect
 
-   ```
-   VITE_GOOGLE_CLIENT_ID=your-id.apps.googleusercontent.com
-   ```
+Google asks this when you set up the project ([Google's explanation](https://support.google.com/cloud/answer/15549945)):
 
-**Choose who may connect.** Google offers these choices under "Audience"
-([Google's explanation](https://support.google.com/cloud/answer/15549945)):
-
-| Choice | Who | Limits |
+| Choice | Who can connect | Catch |
 |---|---|---|
-| Testing | Up to 100 people you list | Each has to connect again after 7 days |
-| In production, not verified | Anyone, but at most 100 in total | Google shows a warning first |
-| In production, verified | Anyone | [Google's review](https://support.google.com/cloud/answer/13464321), with a demo video |
-| Personal | Google describes this for your own use | No expiry or review, and it cannot be changed later |
+| **External, in testing** | Up to 100 people you list | Each connects again after 7 days |
+| Personal | Only the account that made it | Cannot be changed to another kind later |
+| External, published, not verified | Anyone, at most 100 in total | Google shows a warning first |
+| External, verified | Anyone | [Google's review](https://support.google.com/cloud/answer/13464321), with a demo video |
 
-Testing suits a small beta. Being asked to connect again is normal, since ShiftRun keeps no sign-in.
-The Calendar API's standard level is [free](https://developers.google.com/workspace/calendar/api/guides/quota).
+**Use "External, in testing" for the beta.** You and your testers can use the same client ID.
 
-A client ID is public by design. **Do not create or paste a client secret**: this app has no use for one.
-Before people outside your test-user list can connect, Google must verify the app.
+## Create the client ID
 
-## How it works, and why
+1. Open [Google Cloud Console](https://console.cloud.google.com/), sign in, and create a project named ShiftRun. No
+   billing account is needed: the Calendar API's
+   [standard level is free](https://developers.google.com/workspace/calendar/api/guides/quota).
+2. Open [Enable the Calendar API](https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com),
+   check that your project is chosen, and enable it.
+3. Go to **Menu, Google Auth platform, Branding**. Enter the app name and your email address.
+4. Under **Audience**, choose **External**. Leave the status on **Testing**. Add your own Google address as a test
+   user, and later each tester's.
+5. Under **Data Access**, add these two permissions and no others:
+   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly`: see the list of your calendars
+   - `https://www.googleapis.com/auth/calendar.events.readonly`: read events
+6. Under **Clients**, choose **Create Client**, then **Web application**. Under **Authorized JavaScript origins** add:
+   - `http://localhost:5173` for development
+   - `http://localhost:8080` for Docker on your computer
+   - `https://your-name.fly.dev`, or your real address, once you have one
 
-- The browser asks Google for a short-lived, read-only token and keeps it in memory. It is never saved
-  and never sent to ShiftRun's server, so no credential is stored anywhere, encrypted or not.
-- The browser reads titles, places and times for six months. Descriptions and guests are not requested.
-- Those events go to `POST /api/v1/calendar/preview`, the same comparison used for files.
-- **No sync tokens.** The brief asks for incremental sync where supported. Reading six months takes one
-  or two requests, cannot drift, and has no expired-token state to recover from. Reconsider this if
-  syncing ever happens in the background on a server.
-- When the token runs out, the user is asked to connect again. Busy replies are retried three times.
-- Disconnecting hands the permission back to Google while a token is held. It can always be removed at
-  <https://myaccount.google.com/permissions>.
+   Leave "Authorized redirect URIs" empty. Addresses must be https (localhost is the exception), without a path or a
+   slash at the end.
+7. Copy the **client ID**, which ends in `.apps.googleusercontent.com`. If Google also shows a client secret, ignore
+   it. ShiftRun has no use for one, so never paste it anywhere.
+
+## Give it to ShiftRun
+
+| Where it runs | Put the ID in | Then |
+|---|---|---|
+| `npm run dev` | `frontend/.env.local`: `VITE_GOOGLE_CLIENT_ID=your-id` | Restart it |
+| Docker | `.env` next to `compose.yaml`, same line | `docker compose up --build` |
+| Fly.io | `[build.args]` in `fly.toml` | `fly deploy` |
+
+Git ignores the first two files. The ID is public by design: every visitor's browser receives it.
+
+## Test it with your account
+
+Use a spare calendar called "ShiftRun test", so your real one stays out of it.
+
+| Do | Expect |
+|---|---|
+| Add a shift tomorrow, a weekly event and an all-day event. In ShiftRun: Schedule, Import a calendar, Connect | Google lists exactly two permissions, both to see, not change |
+| Read "ShiftRun test" and answer "What are these?" | The all-day event is listed and left out |
+| Save, then import again | Nothing new, nothing doubled |
+| Move the shift by an hour in Google, import again | "Changed in the calendar". Pay and notes stay |
+| Delete one date of the weekly event, import again | Only that date is offered for removal |
+| Change the same shift in both places, import again | ShiftRun asks which one to keep |
+| Set your computer to another time zone, import again | No changes |
+| Close Google's window halfway | A message, and nothing saved |
+| Settings, Disconnect | ShiftRun is gone from [your Google permissions](https://myaccount.google.com/permissions) |
+
+Disconnecting can hand the permission back only while you are signed in. Otherwise remove it on that page.
+
+**If it does not work**
+
+| You see | Reason |
+|---|---|
+| `origin_mismatch` | The address in the browser is not in the list from step 6. New ones can take a while to start working |
+| `access_denied`, or "has not completed verification" | That address is not a test user (step 4) |
+| "The Google Calendar API is not turned on" | Step 2 |
+| "Needs both boxes ticked" | Tick both permissions on Google's screen |
+| It worked last week | Testing permissions end after 7 days. Connect again |
 
 ## WhenToWork
 
-[WhenToWork's own FAQ](https://whentowork.com/faq.htm) says employees "can also export their own personal
-schedule to Google Calendar", and that it updates when a schedule is published or changed. Turn that on in
-WhenToWork, then import that calendar here and answer "What are these?" once per kind of shift. To pick
-up later changes, import again.
+ShiftRun does not log in to WhenToWork and never asks for that password. Shifts travel like this:
 
-This has not been tried with a real WhenToWork account, and its help site could not be reached, so the
-exact menu steps are not described. ShiftRun does not log in to WhenToWork.
+**WhenToWork → your Google Calendar → ShiftRun**
+
+1. **In WhenToWork, turn on its export to Google Calendar.** Its [FAQ](https://whentowork.com/faq.htm) says employees
+   can export their own schedule there, and that it updates when shifts are published or changed. The FAQ does not give
+   the menu steps, and the help site did not answer when this was written. Look for calendar export or sync in your
+   settings, or ask your manager.
+2. **Check Google Calendar.** You should see your shifts, probably in a calendar of their own. Wait for them to arrive
+   before going on.
+3. **In ShiftRun, connect Google Calendar and read that calendar.**
+4. **Answer "What are these?" once for each kind of title**: which job, which role, where. ShiftRun remembers.
+5. **Import again when a new schedule is published.** ShiftRun does not check by itself.
+
+Nothing goes back to WhenToWork. Swapping or dropping a shift happens there.
+
+**Without Google sign-in:** on a computer, open Google Calendar. Point to the calendar's name, then choose More,
+Settings and sharing, Export calendar. Choose the `.ics` file in ShiftRun under Import a calendar. Google's
+[instructions](https://support.google.com/calendar/answer/37111) say this does not work in the phone app.
+
+## How it works
+
+- The browser gets a short-lived, read-only token from Google and keeps it in memory. It is never saved, never in a
+  backup, and never sent to ShiftRun's server.
+- It reads titles, places and times for the next six months. Descriptions and guests are not requested.
+- The events go to `POST /api/v1/calendar/preview`, the same comparison used for files. Nothing changes until you save.
+- What you said events mean is kept in your browser with your schedule, and is part of a backup. The calendar's
+  identifier is too, and for a main calendar that is your Google address.
+- Busy replies are retried three times. An expired sign-in asks you to connect again.
+- There are no sync tokens. Six months is one or two requests, which cannot drift and leave no state to recover.
