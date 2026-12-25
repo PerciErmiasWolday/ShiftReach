@@ -120,7 +120,15 @@ class Optimizer:
             self.firm + [confirmed(o) for o in self.offers], key=lambda o: (o.start, o.end, o.key)
         )
         self.by_key = {o.key: o for o in self.items}
-        self.already = {c.id for c in self._found([])}
+        found = self._found([])
+        self.already = {c.id for c in found}
+        # When confirmed commitments overlap, there is no one order to follow a car or bike in, so
+        # the search cannot tell where it is. It then keeps every combination and leaves the
+        # vehicles to the full rules, which judge the finished week.
+        placed = {o.key for o in self.firm if o.commitment.location_id and not o.commitment.online}
+        self.tangled = bool(self.ways) and any(
+            c.type in ("OVERLAP", "PROTECTED_OVERLAP") and placed.issuperset(c.keys) for c in found
+        )
         self.edge = cache(self._edge)
         self.home_edge = cache(self._home_edge)
         self._paid = {o.key: self._pay(o) for o in self.items}
@@ -217,6 +225,8 @@ class Optimizer:
     def _drive(self, parked: tuple[str | None, ...], trips: list[Edge]) -> tuple[Any, ...] | None:
         """Where the vehicles are after these trips. None if one was needed but not there, unless
         the confirmed schedule already had that problem."""
+        if self.tangled:
+            return parked
         places = list(parked)
         for n, way in enumerate(self.ways):
             for journey in (t.journey for t in trips if t.journey):
@@ -334,7 +344,7 @@ class Optimizer:
                 limit = self.plan.settings.max_week_minutes
                 if limit is not None:
                     reached = [x for x in reached if not self.over_limit(x.taken)]
-            labels = _undominated(reached, worth) or labels
+            labels = (reached if self.tangled else _undominated(reached, worth)) or labels
             if len(labels) > MOST_LABELS:
                 exact = False
                 labels = sorted(labels, key=lambda x: self._rank(priority, x))[-MOST_LABELS:]

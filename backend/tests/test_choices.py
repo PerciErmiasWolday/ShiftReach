@@ -419,6 +419,19 @@ def test_no_offers() -> None:
     assert result["options"][0]["take"] == [] and result["best_single"] is None
 
 
+def test_a_car_does_not_hide_offers_when_confirmed_shifts_already_overlap() -> None:
+    """The search follows the car in its own order, and once refused even the week as it stands."""
+    week = [
+        offer("a", 0, "06:00", "06:30", location_id="home"),
+        shift("a", 0, "06:30", "07:00", location_id="home"),
+        shift("a", 0, "07:00", "07:30", location_id="library"),
+        shift("a", 0, "07:00", "07:30", location_id="gym", id="other"),
+    ]
+    times = [trip("home", "gym", 5) | {"way": "car"}, trip("library", "home", 0) | {"way": "car"}]
+    (option, *_) = choose(make(week, travel_times=times, **AT_HOME))["options"]
+    assert len(option["take"]) == 1
+
+
 CLOCKS = st.integers(12, 46)  # half hours, 06:00 to 23:00
 ITEMS = st.lists(
     st.tuples(
