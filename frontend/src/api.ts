@@ -1,4 +1,4 @@
-import type { Analysis, Plan } from './planner/types'
+import type { Analysis, Plan, ImportPreview } from './planner/types'
 
 /** Types mirror the Pydantic models in backend/app/main.py. */
 
@@ -155,6 +155,22 @@ export interface JourneyQuestion {
 }
 export const searchJourneys = (question: JourneyQuestion) =>
   request<{ origin: Place; destination: Place; journeys: JourneyOption[] }>('/journeys/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(question),
+  })
+
+export interface ImportQuestion {
+  plan: Plan
+  first: string
+  last: string
+  ics?: string
+  file_name?: string
+  google?: unknown[]
+  google_calendar_id?: string
+}
+export const previewImport = (question: ImportQuestion) =>
+  request<ImportPreview>('/calendar/preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(question),

@@ -15,6 +15,7 @@ import type { Week } from './components/WeekNav'
 import { chicagoToday, dateLabel, weekStart } from './format'
 import { EarningsPage } from './pages/EarningsPage'
 import { HomePage } from './pages/HomePage'
+import { ImportPage } from './pages/ImportPage'
 import { JobsPage } from './pages/JobsPage'
 import { MethodologyPage } from './pages/MethodologyPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -36,7 +37,7 @@ const Wordmark = () => (
 
 const TABS: { to: string; label: string; icon: LucideIcon; also?: string[] }[] = [
   { to: '/', label: 'Overview', icon: House },
-  { to: '/schedule', label: 'Schedule', icon: CalendarDays },
+  { to: '/schedule', label: 'Schedule', icon: CalendarDays, also: ['/import'] },
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
   {
     to: '/commute',
@@ -121,6 +122,7 @@ export function App() {
             <Route path="/schedule" element={<SchedulePage week={week} />} />
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/earnings" element={<EarningsPage week={week} />} />
+            <Route path="/import" element={<ImportPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/commute" element={<HomePage />} />
             <Route path="/trip" element={<TripPage />} />

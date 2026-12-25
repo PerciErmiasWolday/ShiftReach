@@ -7,6 +7,8 @@ dependencies = [
   "uvicorn>=0.30",
   "httpx>=0.27",
   "tzdata",
+  "icalendar>=6",
+  "recurring-ical-events>=3.6",
 ]
 
 [project.optional-dependencies]
@@ -17,7 +19,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["app", "app.planner"]
+packages = ["app", "app.importer", "app.planner"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

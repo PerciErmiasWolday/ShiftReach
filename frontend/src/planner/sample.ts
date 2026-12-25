@@ -59,6 +59,7 @@ export function samplePlan(monday: string): Plan {
       job('library', 'Library', 'blue', 'library', [['desk', 'Library Assistant', '16.50']]),
       job('bookstore', 'Bookstore', 'green', 'shop', [['clerk', 'Sales Clerk', '16.00']]),
     ],
+    calendars: [],
     commitments: [
       item('algorithms', [0, 2, 4], '09:00', '09:50', {
         kind: 'class', title: 'Algorithms', location_id: 'campus', protected: true,

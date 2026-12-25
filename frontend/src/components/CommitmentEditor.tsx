@@ -105,6 +105,11 @@ export function CommitmentEditor({
     <Sheet title={occurrence ? 'Edit' : 'Add to your week'} onClose={onClose}>
       <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          {c.source && (
+            <p className="bg-sky-pale px-3 py-2 text-sm">
+              Imported as “{c.source.title}”. Your changes here are kept when you import again.
+            </p>
+          )}
           <fieldset>
             <legend className="mb-1.5 font-semibold">What is it?</legend>
             <div className="flex flex-wrap gap-0.5">
@@ -392,6 +397,7 @@ export function CommitmentEditor({
                       date: addDays(occurrence, 1),
                       repeat: null,
                       skip_dates: [],
+                      source: null,
                     },
                   })
                 }

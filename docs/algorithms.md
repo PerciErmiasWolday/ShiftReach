@@ -213,6 +213,38 @@ journeys, not the number of minutes.
 **Exercise.** Prefer the journey with fewer changes when it arrives at most 5 minutes later. Hint:
 `search` already returns one answer per number of rides.
 
+# Importing a calendar
+
+## 15. Who changed it: `compare`, `_follow`
+
+**Naive approach.** Delete everything imported last time and import again. That loses your pay rates,
+notes and edits. The next idea, "overwrite when different", loses them too.
+
+**What we do.** A three-way comparison, the same idea Git uses to merge. For each event there are three
+versions: what the calendar said **before** (saved in `source`), what it says **now**, and what **you**
+have.
+
+| Before | Now | Yours | Result |
+|---|---|---|---|
+| 4–8 | 4–8 | 4–8 | nothing to do |
+| 4–8 | 4–8 | 4–9 | your edit stays |
+| 4–8 | 5–9 | 4–8 | offer the calendar's change |
+| 4–8 | 5–9 | 4–9 | both changed: you choose |
+
+With only two versions, rows 2 and 3 look the same: "calendar and plan differ".
+
+**Identity.** An event is found again by its UID, plus the *original* start for one repeat of a series.
+Using the original start means a class moved from 9:00 to 11:00 is still the same class. Commitment ids
+are a hash of that identity, so saving the same import twice cannot create two shifts.
+
+**Cost.** One dictionary lookup per event: O(events + commitments).
+
+**How it is tested.** Each row above is a test. Another imports twice and requires the plan to be
+byte-for-byte equal.
+
+**Exercise.** Do the same for the event's place: if the calendar's location text maps to one of your
+places, offer to change the place too.
+
 ## Functions Perci Should Be Able to Implement Independently
 
 Delete the body, keep the tests, and make them pass again. Easiest first:
@@ -229,4 +261,5 @@ Delete the body, keep the tests, and make them pass again. Easiest first:
 10. `longest_gap`, then `check_travel`: the hardest here, because of the special cases
 11. `mirror`: small, but draw it on paper first
 12. `without_overtaking`: a greedy grouping, like `layOut`
-13. `_ride`, then `search`: RAPTOR itself. Start with one line and one round
+13. `_follow`: write the four-row table as conditions
+14. `_ride`, then `search`: RAPTOR itself. Start with one line and one round

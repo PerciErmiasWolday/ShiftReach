@@ -34,6 +34,7 @@ export const emptyPlan: Plan = {
   locations: [],
   travel_times: [],
   commitments: [],
+  calendars: [],
 }
 export const newPlace = (id: string, name: string): Location => ({
   id,
@@ -60,9 +61,10 @@ export function parseSaved(text: string): Saved {
     throw new Error('This is not a ShiftRun schedule.')
   return {
     version: VERSION,
-    // Schedules saved before transit stops existed lack these fields.
+    // Older saved schedules lack the fields added since.
     plan: {
       ...plan,
+      calendars: plan.calendars ?? [],
       settings: { ...emptyPlan.settings, ...plan.settings },
       locations: plan.locations.map((l) => ({ ...newPlace(l.id, l.name), ...l })),
     },

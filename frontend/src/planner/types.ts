@@ -58,6 +58,69 @@ export interface Commitment {
   repeat: { weekdays: number[]; until: string | null } | null
   skip_dates: string[]
   notes: string
+  /** Imported commitments remember what the calendar said, apart from the user's own edits. */
+  source?: CalendarSource | null
+}
+export interface CalendarSource {
+  calendar_id: string
+  uid: string
+  instance: string
+  title: string
+  location: string
+  date: string
+  start: string
+  end: string
+}
+/** What events with a certain title are. The first rule that fits is used. */
+export interface Rule {
+  match: 'is' | 'contains' | 'all'
+  text: string
+  skip: boolean
+  kind: Kind
+  employer_id: string | null
+  role_id: string | null
+  location_id: string | null
+  online: boolean
+  protected: boolean
+  status: Status
+}
+export interface Calendar {
+  id: string
+  name: string
+  rules: Rule[]
+  declined: string[]
+  imported_at: string | null
+}
+export interface Change {
+  key: string
+  state:
+    | 'new'
+    | 'duplicate'
+    | 'needs_answer'
+    | 'changed'
+    | 'both_changed'
+    | 'unchanged'
+    | 'removed'
+    | 'missing'
+    | 'declined'
+    | 'unsupported'
+  title: string
+  location: string
+  date: string
+  start: string | null
+  end: string | null
+  existing_id: string | null
+  commitment: Commitment | null
+  keep: Commitment | null
+  notes: string[]
+}
+export interface ImportPreview {
+  calendar_id: string
+  calendar_name: string
+  source: 'file' | 'google'
+  changes: Change[]
+  unreadable: number
+  read_at: string
 }
 export interface Plan {
   settings: {
@@ -71,6 +134,7 @@ export interface Plan {
   locations: Location[]
   travel_times: TravelTime[]
   commitments: Commitment[]
+  calendars: Calendar[]
 }
 
 export interface Item {

@@ -1,6 +1,6 @@
 """What the user tells us. The browser stores exactly this shape and sends it for analysis."""
 
-from datetime import date, time
+from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -66,6 +66,43 @@ class Repeat(BaseModel):
     until: date | None = None
 
 
+class CalendarSource(BaseModel):
+    """What an imported event said when it was last accepted. The user's own edits live in the
+    commitment itself, so comparing the two shows who changed what."""
+
+    calendar_id: str = Field(min_length=1, max_length=300)
+    uid: str = Field(max_length=1100)
+    instance: str = Field("", max_length=40)  # original start of one repeat of a series
+    title: str = Field(max_length=300)
+    location: str = Field("", max_length=300)
+    date: Date
+    start: time
+    end: time
+
+
+class Rule(BaseModel):
+    """What the user said events with a certain title are. The first rule that fits is used."""
+
+    match: Literal["is", "contains", "all"]
+    text: str = Field("", max_length=300)
+    skip: bool = False
+    kind: Kind = "shift"
+    employer_id: Id | None = None
+    role_id: Id | None = None
+    location_id: Id | None = None
+    online: bool = False
+    protected: bool = False
+    status: Literal["confirmed", "optional", "requested"] = "confirmed"
+
+
+class Calendar(BaseModel):
+    id: str = Field(min_length=1, max_length=300)
+    name: str = Field(min_length=1, max_length=300)
+    rules: list[Rule] = Field(default=[], max_length=200)
+    declined: list[str] = Field(default=[], max_length=5000)  # events the user left out
+    imported_at: datetime | None = None
+
+
 class Commitment(BaseModel):
     id: Id
     kind: Kind
@@ -88,6 +125,7 @@ class Commitment(BaseModel):
     repeat: Repeat | None = None
     skip_dates: list[Date] = Field(default=[], max_length=400)
     notes: str = Field("", max_length=2000)
+    source: CalendarSource | None = None
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -121,7 +159,8 @@ class Plan(BaseModel):
     employers: list[Employer] = Field(default=[], max_length=50)
     locations: list[Location] = Field(default=[], max_length=100)
     travel_times: list[TravelTime] = Field(default=[], max_length=5000)
-    commitments: list[Commitment] = Field(default=[], max_length=500)
+    commitments: list[Commitment] = Field(default=[], max_length=2000)
+    calendars: list[Calendar] = Field(default=[], max_length=50)
 
     @model_validator(mode="after")
     def references_exist(self) -> Self:
@@ -129,12 +168,15 @@ class Plan(BaseModel):
             [c.id for c in self.commitments],
             [e.id for e in self.employers],
             [p.id for p in self.locations],
+            [c.id for c in self.calendars],
         ):
             if len(ids) != len(set(ids)):
                 raise ValueError("two entries share an id")
         places = {p.id for p in self.locations}
         roles = {(e.id, r.id) for e in self.employers for r in e.roles}
         used = [e.location_id for e in self.employers] + [c.location_id for c in self.commitments]
+        rules = [r for c in self.calendars for r in c.rules if not r.skip]
+        used += [r.location_id for r in rules]
         used += [i for t in self.travel_times for i in (t.from_id, t.to_id)]
         used.append(self.settings.home_location_id)
         if any(place is not None and place not in places for place in used):
@@ -142,4 +184,7 @@ class Plan(BaseModel):
         for c in self.commitments:
             if c.kind == "shift" and (c.employer_id, c.role_id) not in roles:
                 raise ValueError("a shift uses a job that is not defined")
+        for r in rules:
+            if r.kind == "shift" and (r.employer_id, r.role_id) not in roles:
+                raise ValueError("an import rule uses a job that is not defined")
         return self

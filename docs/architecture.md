@@ -18,6 +18,8 @@ flowchart LR
   API --> RH[ride_home.py: delays, limits, status]
   PL --> TR[planner/travel.py: your estimate, else the schedule]
   TR --> J[journeys.py: trips with changes]
+  API --> IM[importer: read events, compare with the plan]
+  IM --> PL
   API --> J
   RH --> J
   RH --> RT[routing.py: service days, direct rides]
@@ -41,6 +43,8 @@ flowchart LR
 | `planner/earnings.py` | All money arithmetic | travel, HTTP |
 | `planner/conflicts.py` | Overlaps, and gaps too short to travel | where travel times come from |
 | `planner/travel.py` | How long between two of the user's places? | clashes, pay |
+| `importer/events.py` | Read `.ics` text or Google events into one shape, series unrolled | the plan |
+| `importer/compare.py` | What would importing change, and who changed what? | file formats, HTTP |
 | `planner/api.py` | One stateless endpoint over the three above | storage |
 | `main.py` | Validate input, shape output | transit rules |
 | `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
@@ -91,6 +95,19 @@ Measured on a laptop with the full CTA feed: loading everything 2.8 s (in the ba
 a new week 0.3 s, the same week again a few milliseconds, one trip search about 0.3 s including the
 page, an evening of rides home with changes about 2.3 s, memory about 290 MB.
 
+## Decisions in milestone 3
+
+- **Files and Google share one comparison.** Only reading differs.
+- **Every imported commitment carries a copy of what the calendar said** (`source`), apart from the
+  user's own fields. That is what makes "who changed it?" answerable.
+- **Import is a preview, then one undoable save.** Uncertain changes (possible duplicates, events missing
+  from a file) start unticked.
+- **Rules are answers.** A calendar event never becomes paid work until the user says what it is.
+- **Google's token never leaves the browser**, and there are no sync tokens. See
+  [google-calendar.md](google-calendar.md).
+- **Libraries read the calendar format** (`icalendar`, `recurring-ical-events`). Rules that repeat
+  hourly or faster are refused, since a tiny file could otherwise describe millions of events.
+
 ## Database
 
 ```mermaid
@@ -122,6 +139,7 @@ erDiagram
 | `GET /api/v1/stops/search?q=` | Stop autocomplete |
 | `GET /api/v1/example` | A sample question for the loaded feed |
 | `POST /api/v1/journeys/search` | Trips between two stops, leaving at or arriving by a time |
+| `POST /api/v1/calendar/preview` | What importing a file or Google calendar would change |
 | `POST /api/v1/schedule/analyze` | Items, journeys, clashes and pay for 1 to 42 days of a plan |
 | `POST /api/v1/shifts/ride-home` | The full answer, including every delay from 0 to 240 minutes |
 
@@ -135,7 +153,7 @@ Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404)
 | 0. Preserve the first version | Done: tag `v0.1.0` |
 | 1. Jobs, week calendar, pay, clashes with your own travel times | Done |
 | 2. Transfers, arrive-by search, schedule-based travel between commitments | Done |
-| 3. Calendar import: `.ics` files, then Google Calendar (which also brings WhenToWork) | Google needs an OAuth client that only the project owner can create |
+| 3. Calendar import: `.ics` files, then Google Calendar | Files done. Google written, waiting for an OAuth client ID that only the project owner can create |
 | 4. Months, pay periods, transport costs, income goals, actual hours | Extends `earnings.py` |
 | 5. Choosing between optional shifts, what-if scenarios | Uses the checks in `conflicts.py` as its compatibility rule |
 | 6. More transport providers | Each needs a real data source |
@@ -150,8 +168,9 @@ How each requested feature stands against the code:
 | Limits on weekly hours and rest, monthly view, several workplaces per employer | Requires extension |
 | Transfers, latest departure, travel-aware clashes | Implemented in milestone 2 |
 | Step-free journeys (the feed has the data; it is not imported yet) | Requires extension |
-| `.ics` import, optimizer, income goals, pay reconciliation | Requires a new module |
-| Google Calendar, WhenToWork, Metra, Pace, walking routes, live data | Requires an external integration |
+| `.ics` import, Google Calendar reading | Implemented in milestone 3 |
+| Optimizer, income goals, pay reconciliation | Requires a new module |
+| Metra, Pace, walking routes, live data | Requires an external integration |
 | Where the car is parked in mixed trips, rideshare prices | Requires future research |
 
 ## Main risks

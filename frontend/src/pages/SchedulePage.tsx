@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
 import { CommitmentEditor } from '../components/CommitmentEditor'
@@ -33,9 +34,14 @@ export function SchedulePage({ week }: { week: Week }) {
       <title>Schedule | ShiftRun</title>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <h1 className="headline text-5xl">Schedule</h1>
-        <button type="button" className="btn" onClick={() => add(inWeek ? today : week.start)}>
-          <Plus size={20} aria-hidden="true" /> Add
-        </button>
+        <div className="flex flex-wrap items-center gap-x-6">
+          <Link to="/import" className="text-link py-2.5">
+            Import a calendar
+          </Link>
+          <button type="button" className="btn" onClick={() => add(inWeek ? today : week.start)}>
+            <Plus size={20} aria-hidden="true" /> Add
+          </button>
+        </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <div className="flex flex-wrap items-center">

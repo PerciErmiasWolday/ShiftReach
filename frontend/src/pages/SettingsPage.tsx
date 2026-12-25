@@ -3,7 +3,9 @@ import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { analyzeSchedule } from '../api'
 import { Field, MinutesInput } from '../components/Field'
-import { chicagoToday } from '../format'
+import { chicagoToday, clock, day } from '../format'
+import { disconnectGoogle } from '../google'
+import { disconnect } from '../planner/edit'
 import {
   deleteEverything,
   exportText,
@@ -12,6 +14,7 @@ import {
   update,
   usePlanner,
 } from '../planner/store'
+import type { Calendar } from '../planner/types'
 
 export function SettingsPage() {
   const { plan, week_starts } = usePlanner()
@@ -32,6 +35,11 @@ export function SettingsPage() {
     },
     onSuccess: (saved) => replaceAll(saved, 'Backup restored.'),
   })
+
+  const stopFollowing = (calendar: Calendar, keepShifts: boolean) => {
+    if (calendar.id.startsWith('google:')) disconnectGoogle()
+    update((p) => disconnect(p, calendar.id, keepShifts), `${calendar.name} disconnected.`)
+  }
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' }))
@@ -88,6 +96,41 @@ export function SettingsPage() {
           </select>
         </Field>
       </div>
+
+      <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Calendars</h2>
+      {plan.calendars.length > 0 && (
+        <ul>
+          {plan.calendars.map((c) => (
+            <li key={c.id} className="border-b border-rule py-3">
+              <p className="font-semibold">{c.name}</p>
+              <p className="text-soft">
+                {c.id.startsWith('google:') ? 'Google Calendar' : 'File'}
+                {c.imported_at &&
+                  `, last imported ${day(c.imported_at)} at ${clock(c.imported_at)}`}
+              </p>
+              <div className="flex flex-wrap gap-x-5">
+                <button
+                  type="button"
+                  className="text-link min-h-11"
+                  onClick={() => stopFollowing(c, true)}
+                >
+                  Disconnect, keep its shifts
+                </button>
+                <button
+                  type="button"
+                  className="text-link min-h-11"
+                  onClick={() => stopFollowing(c, false)}
+                >
+                  Disconnect and delete its shifts
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/import" className="text-link mt-3 inline-block py-2">
+        Import a calendar
+      </Link>
 
       <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Your data</h2>
       <p className="mt-4 leading-relaxed">

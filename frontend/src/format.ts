@@ -64,3 +64,9 @@ export function minuteLabel(minute: number) {
 
 export const minutesBetween = (start: string, end: string) =>
   Math.round((Date.parse(end) - Date.parse(start)) / 60_000)
+
+/** "16:30:00" as "4:30 PM". For clock times that are not tied to an instant. */
+export const clockText = (time: string) => {
+  const [hour = 0, minute = 0] = time.split(':').map(Number)
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`
+}

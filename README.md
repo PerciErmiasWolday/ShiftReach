@@ -15,6 +15,8 @@ rides home against the official Chicago Transit Authority schedule.
 - **Earnings**: projected pay before tax by day, week and job. Optional shifts are kept separate.
 - **Clashes**: overlaps, and gaps too short to close up, travel and get ready. Travel comes from the
   CTA schedule once you pick a stop for each place, or from your own estimate.
+- **Import**: bring shifts and classes in from an `.ics` file, or from Google Calendar once
+  [set up](docs/google-calendar.md). You see every change first; importing again only updates.
 - **Commute**: for one shift, the last CTA ride home and how late you can leave. Or plan any trip,
   leaving at or arriving by a time, with up to three changes.
 
@@ -60,6 +62,9 @@ See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
 ## Limits
 
 - **Pay is before tax.** Overtime rules are not applied.
+- **Google Calendar sync has not been tried with a real account.** It needs a client ID; see
+  [docs/google-calendar.md](docs/google-calendar.md).
+- **All-day and multi-day events** are listed but not imported.
 - **One browser.** There is no sync between devices. Settings has a backup and restore.
 - **Scheduled, not live.** Delays and cancellations are invisible to it.
 - **Walks between stops are straight-line estimates**, up to 400 m. A river in the way makes one too short.
