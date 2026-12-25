@@ -235,6 +235,8 @@ and moves it. O(n log n) for the sort, then one pass. It is a *state machine* wi
 **Edge case.** You gave a time but not how you went. You may have taken the car, so its place becomes
 "unknown" and nothing is reported until the next trip by car.
 
+The step for one trip is its own function, `move_vehicle`, because choosing shifts (section 19) needs it too.
+
 # Importing a calendar
 
 ## 15. Who changed it: `compare`, `_follow`
@@ -337,7 +339,8 @@ the best total from before it starts). With binary search that is O(n log n).
 
 **Why that is not enough here.** Whether you can take a shift also depends on where you are coming from.
 So one "best so far" is kept for each *situation*: where you were last, the last shift (for rest), the
-last offer taken, and any online commitments to fit a trip around. We call each partial schedule a
+last offer taken, any online commitments to fit a trip around, and where the car and bike are parked if
+you use them. We call each partial schedule a
 **label**.
 
     for each commitment, in time order:
@@ -354,13 +357,17 @@ the idea RAPTOR uses for arrival time and number of rides.
 hour can make it grow. Above 4,000 labels the search keeps the best and the page says the answer may
 not be the very best.
 
+**Losing money.** If travel costs more than the pay, pay per hour is negative, and working longer makes it
+*look* better. Such schedules are ranked by the loss itself instead.
+
 **How it is tested.** Trying every combination is slow but obviously right, so it is the *oracle*. Random
-weeks of up to 9 commitments are solved both ways and must score the same for every priority. The oracle
+weeks of up to 8 commitments are solved both ways and must score the same for every priority. The oracle
 judges with the planner itself, not with the optimizer's code.
 
 A test that never fails proves little, so four bugs were planted on purpose. Random weeks caught three.
 The fourth, forgetting where you were after a shift with no place, was too rare to appear by chance and
-now has a test of its own.
+now has a test of its own. The same happened later with a parked car and with losing money: random weeks
+almost never hit either, so each has an exact test.
 
 **Exercises.**
 

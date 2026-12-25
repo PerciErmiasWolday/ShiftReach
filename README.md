@@ -76,6 +76,7 @@ React → FastAPI → planner (calendar, clashes, pay, choosing shifts) or ride-
 See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
 [docs/algorithms.md](docs/algorithms.md) for how the answers are worked out. What is stored where, and what
 was checked for accessibility, is in [docs/privacy-and-accessibility.md](docs/privacy-and-accessibility.md).
+[docs/audit.md](docs/audit.md) says what was verified, what was not, and what to do before a beta.
 
 ## Limits
 
