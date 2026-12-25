@@ -19,6 +19,7 @@ from functools import cache
 from typing import Any, Literal, NamedTuple
 from zoneinfo import ZoneInfo
 
+from app.limits import check_time
 from app.planner.calendar import ONE_DAY, Occurrence, expand
 from app.planner.commute import is_for_work, price, travel_day
 from app.planner.conflicts import (
@@ -228,6 +229,7 @@ class Optimizer:
     # ---- the search
 
     def _attend(self, label: Label, index: int) -> Label | None:
+        check_time()
         o = self.items[index]
         optional = o.key in self.optional
         if label.last_taken is not None and o.start < self.items[label.last_taken].end:
@@ -344,6 +346,7 @@ class Optimizer:
                 finished.append(replace(x, travel=x.travel + minutes, cost=x.cost + cost))
         finished.sort(key=lambda x: self._rank(priority, x), reverse=True)
         for x in finished:
+            check_time()
             # The search looks at neighbours. Confirm the whole week with the full rules.
             if not self.problems(x.taken):
                 return Choice(x.taken, exact)
@@ -373,6 +376,7 @@ def _undominated(labels: list[Label], worth: Callable[[Label], tuple[Any, ...]])
         group.sort(key=lambda pair: pair[0], reverse=True)
         front: list[tuple[Any, ...]] = []
         for value, x in group:
+            check_time()
             if not any(all(f >= v for f, v in zip(w, value, strict=True)) for w in front):
                 front.append(value)
                 kept.append(x)

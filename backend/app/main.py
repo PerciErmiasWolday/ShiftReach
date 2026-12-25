@@ -16,12 +16,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import synthetic
+from app import VERSION, synthetic
 from app.db import active_db_path, open_schedule
 from app.errors import AppError
+from app.freshness import Concern, concerns, read_note
 from app.gtfs_time import local_instant
 from app.importer.api import router as import_router
 from app.journeys import Router
+from app.limits import Limits as RequestLimits
+from app.limits import from_environment
 from app.planner.api import router as planner_router
 from app.planner.choices import router as choices_router
 from app.ride_home import MAX_DELAY, Analysis, Limits, analyze, legs_of
@@ -69,8 +72,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     stop.set()
 
 
-app = FastAPI(title="ShiftRun API", version="0.3.0", lifespan=lifespan)
-app.add_middleware(Guard)
+# The interactive API pages are for development. They load scripts from another site.
+WEB_DIR = os.environ.get("SHIFTREACH_WEB_DIR")
+app = FastAPI(
+    title="ShiftRun API",
+    version=VERSION,
+    lifespan=lifespan,
+    docs_url=None if WEB_DIR else "/docs",
+    redoc_url=None,
+    openapi_url=None if WEB_DIR else "/openapi.json",
+)
+# Pages and API share one address, so no other site is given access and there are no CORS headers.
+app.add_middleware(RequestLimits, **from_environment())
+app.add_middleware(Guard)  # added last, so it runs first
 app.include_router(planner_router)
 app.include_router(choices_router)
 app.include_router(import_router)
@@ -235,9 +249,27 @@ def minutes(span: timedelta) -> int:
     return int(span.total_seconds() // 60)
 
 
+class HealthOut(BaseModel):
+    status: Literal["ok", "attention"]
+    version: str
+    concerns: list[Concern]
+    feed: FeedOut
+
+
+@app.get("/api/v1/health/live")
+def live() -> dict[str, str]:
+    """The process is up. Planning works without a schedule, so this does not look at it."""
+    return {"status": "ok", "version": VERSION}
+
+
 @app.get("/api/v1/health")
-def health(conn: Schedule) -> dict[str, object]:
-    return {"status": "ok", "feed": feed_out(conn)}
+def health(conn: Schedule) -> HealthOut:
+    """For a person or an outside monitor. No schedule is a 503; "attention" says what is wrong."""
+    feed = feed_out(conn)
+    found = concerns(feed.model_dump(), datetime.now(ZoneInfo(feed.timezone)).date(), read_note())
+    return HealthOut(
+        status="attention" if found else "ok", version=VERSION, concerns=found, feed=feed
+    )
 
 
 @app.get("/api/v1/data/status")
@@ -418,5 +450,5 @@ def shape(a: Analysis, feed: FeedOut) -> RideHomeOut:
 
 
 # Last, so that it never hides an API route. In development Vite serves the pages instead.
-if web_dir := os.environ.get("SHIFTREACH_WEB_DIR"):
-    app.mount("/", SinglePageApp(directory=Path(web_dir)))
+if WEB_DIR:
+    app.mount("/", SinglePageApp(directory=Path(WEB_DIR)))

@@ -30,6 +30,9 @@ HEADERS = {
     "referrer-policy": "strict-origin-when-cross-origin",
     "permissions-policy": "geolocation=(), camera=(), microphone=()",
     "cross-origin-opener-policy": "same-origin-allow-popups",  # Google's sign-in is a pop-up
+    # Browsers ignore this on plain HTTP, so it does no harm on localhost.
+    "strict-transport-security": "max-age=31536000",
+    "x-robots-tag": "noindex",  # an invited beta, not something to find in a search
 }
 
 

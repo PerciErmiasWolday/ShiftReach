@@ -16,6 +16,8 @@ from bisect import bisect_left
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from app.limits import check_time
+
 
 @dataclass(frozen=True)
 class Line:
@@ -117,6 +119,7 @@ def search(
         margin = change_seconds if rides > 1 else 0
         found: dict[int, Label] = {}
         for layer in layers:
+            check_time()
             # Each line once, from the first stop where we could get on.
             first: dict[int, int] = {}
             for stop in reached:

@@ -1,8 +1,12 @@
+import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+# Property tests ask thousands of questions a minute. The limits have tests of their own.
+os.environ["SHIFTREACH_REQUESTS_PER_MINUTE"] = "1000000"
 
 from app.db import open_schedule
 from app.ingest import import_feed

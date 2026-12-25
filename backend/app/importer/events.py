@@ -14,6 +14,7 @@ from icalendar import Calendar, Component, Event
 from pydantic import BaseModel, Field
 
 from app.errors import AppError
+from app.limits import check_time
 
 MOST_EVENTS = 1500
 # Rules that repeat within a day are not schedules, and could unroll into millions of events.
@@ -70,6 +71,7 @@ def read_ics(text: str, first: date, last: date, tz: ZoneInfo) -> Reading:
         query = recurring_ical_events.of(calendar, skip_bad_series=True)
         # Lazy, so that an endless calendar stops at the limit instead of filling memory.
         for event in query.after(datetime.combine(first, time(0), tz)):
+            check_time()
             if not isinstance(event, Event):
                 continue
             started = event.start

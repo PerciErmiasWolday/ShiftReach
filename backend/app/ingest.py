@@ -35,6 +35,7 @@ import httpx
 
 from app import db
 from app.errors import AppError
+from app.freshness import write_note
 from app.gtfs_time import parse_gtfs_time
 from app.labels import route_badge, search_words
 
@@ -530,12 +531,17 @@ def refresh(target: Path, url: str = CTA_URL) -> bool:
 def refresh_forever(target: Path, hours: float) -> None:
     while True:
         wait = hours * 3600
-        now = datetime.now(UTC).isoformat(timespec="seconds")
+        now = datetime.now(UTC)
+        shown, reason = now.isoformat(timespec="seconds"), ""
         try:
-            print(now, "New schedule imported." if refresh(target) else "No newer schedule.")
-        except (FeedError, httpx.HTTPError, OSError) as error:
-            print(now, f"Refresh failed, the previous schedule is unchanged. {error}")
+            print(shown, "New schedule imported." if refresh(target) else "No newer schedule.")
+        # Anything at all: a feed can be broken in ways nobody thought of, and if this job died it
+        # would be restarted at once and download the same broken feed again and again.
+        except Exception as error:
+            reason = f"{type(error).__name__}: {error}"
+            print(shown, f"Refresh failed, the previous schedule is unchanged. {reason}")
             wait = min(wait, 3600)
+        write_note(target.parent, now, reason)
         sys.stdout.flush()
         time.sleep(wait)
 

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from itertools import pairwise
 from typing import Literal
 
+from app.limits import check_size
 from app.planner.calendar import Occurrence
 from app.planner.models import Plan, Way
 from app.planner.travel import NoTrip, TravelFinder, Trip
@@ -133,6 +134,7 @@ def find_overlaps(items: list[Occurrence]) -> list[Conflict]:
                     else [f"Move or shorten {a.title} or {b.title}, or give one of them up."],
                 )
             )
+            check_size(found)
     return found
 
 
@@ -188,6 +190,7 @@ def check_travel(
             between = [o for o in online if o.end > a.free_from and o.start < b.ready_by]
             conflict, trip = connect(a, b, between, travel, names, plan.settings.buffer_minutes)
             journeys.append(Journey(a.key, b.key, a_place, b_place, trip))
+            check_size(journeys)
             conflicts += conflict
             if b.firm:
                 break

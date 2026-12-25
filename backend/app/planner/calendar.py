@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from app.limits import check_size, check_time
 from app.planner.models import Commitment, Employer, Plan, Role
 
 ONE_DAY = timedelta(days=1)
@@ -102,6 +103,7 @@ def expand(plan: Plan, first: date, last: date) -> list[Occurrence]:
     roles = {(e.id, r.id): r for e in plan.employers for r in e.roles}
     found = []
     for c in plan.commitments:
+        check_time()
         is_shift = c.kind == "shift"
         day = first
         while day <= last:
@@ -120,6 +122,7 @@ def expand(plan: Plan, first: date, last: date) -> list[Occurrence]:
                     )
                 )
             day += ONE_DAY
+        check_size(found)
     found.sort(key=lambda o: (o.start, o.end, o.key))
     return found
 

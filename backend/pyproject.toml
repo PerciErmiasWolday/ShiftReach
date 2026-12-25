@@ -1,6 +1,6 @@
 [project]
 name = "shiftreach-backend"
-version = "0.1.0"
+dynamic = ["version"]
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
@@ -17,6 +17,9 @@ dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.6", "mypy>=1.11"]
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = { attr = "app.VERSION" }
 
 [tool.setuptools]
 packages = ["app", "app.importer", "app.planner"]
