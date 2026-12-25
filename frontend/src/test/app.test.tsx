@@ -150,7 +150,7 @@ test('finds stops and submits using only the keyboard', async () => {
   expect(screen.getByRole('checkbox', { name: /runs past midnight/ })).toBeChecked()
   await user.click(screen.getByRole('button', { name: /Check my ride home/ }))
 
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('tight')
+  await screen.findByRole('heading', { level: 1, name: /tight/ })
   expect(sent.find((s) => s.url.endsWith('/ride-home'))?.body).toMatchObject({
     work_place_id: 'w',
     home_place_id: 'h',
@@ -186,7 +186,7 @@ test('moving the slider past the cutoff shows no ride, without a new request', a
 test('an unchecked transfer is not reported as "no way home"', async () => {
   reply.body = { ...answer, status: 'UNSUPPORTED_ROUTING', scenarios: [], rides: [], problem: null }
   await openExample()
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('needs a transfer')
+  await screen.findByRole('heading', { level: 1, name: /needs a transfer/ })
   expect(screen.getByText(/there may well be a way home/)).toBeInTheDocument()
 })
 

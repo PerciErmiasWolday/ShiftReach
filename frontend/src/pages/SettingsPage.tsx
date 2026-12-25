@@ -147,9 +147,9 @@ export function SettingsPage() {
 
       <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Your data</h2>
       <p className="mt-4 leading-relaxed">
-        Your schedule is saved in this browser, on this device, where anyone who uses it can see it. It is sent to ShiftRun’s server only
-        to work out pay and clashes, and is not kept there. Clearing your browser’s data deletes it,
-        so download a copy now and then.
+        Your schedule is saved in this browser, on this device, where anyone who uses it can see it.
+        It is sent to ShiftRun’s server only to work out pay and clashes, and is not kept there.
+        Clearing your browser’s data deletes it, so download a copy now and then.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={downloadBackup}>
@@ -204,7 +204,7 @@ export function SettingsPage() {
         </form>
       </dialog>
       <p className="mt-14">
-        <Link to="/how-it-works" className="text-link">
+        <Link to="/how-it-works" className="text-link py-1">
           How ride checks work
         </Link>
       </p>
