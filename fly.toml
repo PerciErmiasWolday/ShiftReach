@@ -8,10 +8,14 @@ primary_region = "ord"         # Chicago
 
 [build.args]
   VITE_GOOGLE_CLIENT_ID = "" # public by design; see docs/google-calendar.md
+  VITE_MICROSOFT_CLIENT_ID = "" # public by design; see docs/calendar-sync.md
   VITE_FEEDBACK_TO = ""      # an email address or https form, visible to every visitor
 
 [env]
   SHIFTREACH_VISITOR_HEADER = "Fly-Client-IP" # so the request limit sees visitors, not Fly's proxy
+
+# The optional calendar service needs secrets. Set them with `fly secrets set`, never in this file:
+# docs/calendar-sync.md
 
 [[mounts]]
   source = "schedule"

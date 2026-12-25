@@ -119,7 +119,16 @@ export interface RideHome {
 
 const MOST_WAIT = 45_000 // longer than the server ever takes
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** A refusal from ShiftRun's server. `code` is stable; the message is for people. */
+export class Refusal extends Error {
+  readonly code: string
+  constructor(code: string, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/v1${path}`, { signal: AbortSignal.timeout(MOST_WAIT), ...init })
@@ -130,8 +139,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
-    const message = (body as { message?: string } | null)?.message
-    throw new Error(message ?? 'ShiftRun’s server is not responding, so nothing was checked.')
+    const { code, message } = (body ?? {}) as { code?: string; message?: string }
+    throw new Refusal(
+      code ?? 'NO_ANSWER',
+      message ?? 'ShiftRun’s server is not responding, so nothing was checked.',
+    )
   }
   return body as T
 }
@@ -184,6 +196,8 @@ export interface ImportQuestion {
   file_name?: string
   google?: unknown[]
   google_calendar_id?: string
+  outlook?: unknown[]
+  outlook_calendar_id?: string
 }
 export const previewImport = (question: ImportQuestion) =>
   request<ImportPreview>('/calendar/preview', {

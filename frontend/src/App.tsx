@@ -16,6 +16,7 @@ import { getFeed } from './api'
 import { ErrorScreen } from './components/ErrorScreen'
 import type { Week } from './components/WeekNav'
 import { chicagoToday, dateLabel, weekStart } from './format'
+import { ChangesPage } from './pages/ChangesPage'
 import { EarningsPage } from './pages/EarningsPage'
 import { HelpPage } from './pages/HelpPage'
 import { HomePage } from './pages/HomePage'
@@ -32,6 +33,7 @@ import { WhatIfPage } from './pages/WhatIfPage'
 import { TripPage } from './pages/TripPage'
 import { isPrivateConnection } from './device'
 import { clearPlan, dismissUndo, undo, usePlanner } from './planner/store'
+import { startSyncing } from './sync/engine'
 import { useTestNotes } from './testNotes'
 import { dismissTrouble, useTrouble } from './trouble'
 
@@ -47,7 +49,7 @@ const Wordmark = () => (
 
 const TABS: { to: string; label: string; icon: LucideIcon; also?: string[] }[] = [
   { to: '/', label: 'Overview', icon: House },
-  { to: '/schedule', label: 'Schedule', icon: CalendarDays, also: ['/import'] },
+  { to: '/schedule', label: 'Schedule', icon: CalendarDays, also: ['/import', '/changes'] },
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
   {
     to: '/commute',
@@ -71,6 +73,7 @@ export function App() {
   const main = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
   useTestNotes()
+  useEffect(startSyncing, [])
 
   // Schedule and Earnings show the same week, so moving between them keeps your place.
   const [picked, setStart] = useState(chicagoToday)
@@ -153,6 +156,7 @@ export function App() {
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/earnings" element={<EarningsPage week={week} />} />
               <Route path="/import" element={<ImportPage />} />
+              <Route path="/changes" element={<ChangesPage />} />
               <Route path="/hours" element={<HoursPage week={week} />} />
               <Route path="/optimize" element={<OptimizePage week={week} />} />
               <Route path="/what-if" element={<WhatIfPage week={week} />} />
@@ -191,7 +195,8 @@ function Notices() {
       {!isPrivateConnection() && (
         <p className="bg-lamp px-5 py-3 font-medium md:px-10">
           This address does not start with https, so others on your network could read your schedule
-          and pay. Google Calendar will not work here either. Use ShiftRun’s https address.
+          and pay. Google Calendar and Outlook will not work here either. Use ShiftRun’s https
+          address.
         </p>
       )}
       {trouble && (

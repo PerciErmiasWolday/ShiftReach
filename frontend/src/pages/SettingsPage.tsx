@@ -1,21 +1,13 @@
 import { Link } from 'react-router-dom'
 import { Field, HoursInput, MinutesInput, MoneyInput } from '../components/Field'
+import { Calendars } from '../components/sync/Calendars'
 import { YourData } from '../components/YourData'
-import { clock, day } from '../format'
-import { disconnectGoogle } from '../google'
-import { disconnect } from '../planner/edit'
 import { replaceAll, update, usePlanner } from '../planner/store'
-import type { Calendar } from '../planner/types'
 
 export function SettingsPage() {
   const { plan, week_starts } = usePlanner()
   const setting = (change: Partial<typeof plan.settings>) =>
     update((p) => ({ ...p, settings: { ...p.settings, ...change } }))
-
-  const stopFollowing = (calendar: Calendar, keepShifts: boolean) => {
-    if (calendar.id.startsWith('google:')) disconnectGoogle()
-    update((p) => disconnect(p, calendar.id, keepShifts), `${calendar.name} disconnected.`)
-  }
 
   return (
     <div className="page max-w-3xl">
@@ -105,54 +97,7 @@ export function SettingsPage() {
         employer, and does not check them.
       </p>
 
-      <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Calendars</h2>
-      {plan.calendars.length > 0 && (
-        <ul>
-          {plan.calendars.map((c) => (
-            <li key={c.id} className="border-b border-rule py-3">
-              <p className="font-semibold">{c.name}</p>
-              <p className="text-soft">
-                {c.id.startsWith('google:') ? 'Google Calendar' : 'File'}
-                {c.imported_at &&
-                  `, last imported ${day(c.imported_at)} at ${clock(c.imported_at)}`}
-              </p>
-              <div className="flex flex-wrap gap-x-5">
-                <button
-                  type="button"
-                  className="text-link min-h-11"
-                  onClick={() => stopFollowing(c, true)}
-                >
-                  Disconnect, keep its shifts
-                </button>
-                <button
-                  type="button"
-                  className="text-link min-h-11"
-                  onClick={() => stopFollowing(c, false)}
-                >
-                  Disconnect and delete its shifts
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {plan.calendars.some((c) => c.id.startsWith('google:')) && (
-        <p className="mt-3 text-soft">
-          ShiftRun keeps no Google sign-in. To take back the permission as well, remove ShiftRun{' '}
-          <a
-            className="text-link"
-            href="https://myaccount.google.com/permissions"
-            target="_blank"
-            rel="noreferrer"
-          >
-            in your Google account
-          </a>
-          .
-        </p>
-      )}
-      <Link to="/import" className="text-link mt-3 inline-block py-2">
-        Import a calendar
-      </Link>
+      <Calendars />
 
       <YourData />
       <p className="mt-14">

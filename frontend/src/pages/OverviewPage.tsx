@@ -7,6 +7,7 @@ import { ClashNote } from '../components/ClashNote'
 import { GetStarted } from '../components/GetStarted'
 import { GoalProgress } from '../components/Goals'
 import { RouteSummary } from '../components/Legs'
+import { SyncLine } from '../components/sync/SyncLine'
 import { TrainScene } from '../components/TrainScene'
 import type { Week } from '../components/WeekNav'
 import { chicagoToday, clock, day, duration, money, weekStart } from '../format'
@@ -120,6 +121,7 @@ function Dashboard({ week }: { week: Week }) {
       </div>
       <div className="wrap space-y-12 pt-8">
         {error && <AnalysisProblem error={error} />}
+        <SyncLine />
         <GetStarted />
         <BackupReminder />
         {!error && ahead.isPending && (

@@ -54,11 +54,13 @@ flowchart LR
 | `planner/choices.py` | Endpoints for goals, pay stubs, optional shifts, what-ifs | storage |
 | `importer/events.py` | Read `.ics` text or Google events into one shape, series unrolled | the plan |
 | `importer/compare.py` | What would importing change, and who changed what? | file formats, HTTP |
+| `sync/` | Optional: read a calendar while the app is closed. Encrypted sign-ins and event copies | the plan: jobs, pay, places |
 | `planner/api.py` | The analyze endpoint: shape one calculation as JSON | storage |
 | `web.py` | Built pages, size limit, security headers | the API's meaning |
 | `limits.py` | Requests per visitor, questions at once, time and size of one question | the API's meaning |
 | `freshness.py` | The refresh job's note, and what an operator should look at | routing, HTTP |
 | `main.py` | Validate input, shape output | transit rules |
+| `frontend/src/sync` | When to check a calendar, where its events come from, how fresh it is | how events are compared |
 | `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
 | `frontend/src` | Ask and display | routing, pay or clash rules |
 
@@ -72,7 +74,7 @@ the plan to `POST /api/v1/schedule/analyze`, which answers and forgets it.
 - The maths still exists only once, in Python, where it is property-tested.
 - The cost: no sync between devices, and clearing the browser deletes everything. Settings offers a
   backup file. Accounts would need the tables in the product brief, plus authentication and migrations.
-- Google Calendar sync would need a server-side home for its tokens. That is a decision for then.
+- One optional exception: the calendar service, described under [Calendar sync](#decisions-in-calendar-sync).
 
 ## Decisions that differ from the original brief
 
@@ -116,8 +118,7 @@ page, an evening of rides home with changes about 2.3 s, memory about 290 MB.
 - **Import is a preview, then one undoable save.** Uncertain changes (possible duplicates, events missing
   from a file) start unticked.
 - **Rules are answers.** A calendar event never becomes paid work until the user says what it is.
-- **Google's token never leaves the browser**, and there are no sync tokens. See
-  [google-calendar.md](google-calendar.md).
+- **A calendar read in the browser keeps its token there.** See [calendar-sync.md](calendar-sync.md).
 - **Libraries read the calendar format** (`icalendar`, `recurring-ical-events`). Rules that repeat
   hourly or faster are refused, since a tiny file could otherwise describe millions of events.
 
@@ -167,9 +168,10 @@ What each remaining provider needs:
   one answering questions. The two meet only at a file that is renamed into place.
 - **An unattended import is stricter than one run by hand.** It also refuses a feed that does not cover
   today or has lost half its trips.
-- **No database migrations**, because nothing on the server needs to survive one. See
+- **No database migrations**, because nothing on the server needs to survive one. Calendars held by the calendar
+  service can be connected again. See
   [deployment.md](deployment.md).
-- **A strict content policy.** The page may load only its own files and, for Google Calendar, Google.
+- **A strict content policy.** The page may load only its own files and, for calendars, Google and Microsoft.
 - **A page that crashes is replaced by a message**, with the menu and a backup button still in reach.
 
 Measured by `benchmarks.py` on a laptop with the CTA schedule: loading 3.0 s, a typical trip 0.14 s,
@@ -257,3 +259,20 @@ How each requested feature stands against the code:
 | Optional shifts mistaken for income | Separate totals everywhere; ones that clash are left out |
 | Browser storage cleared or unreadable | Backup file; unreadable data is set aside, never overwritten |
 | Host needs a 310 MB database file and 320 MB of memory | Listed in [deployment.md](deployment.md) |
+
+## Decisions in calendar sync
+
+- **The server holds a copy of the calendar, not of the plan.** The browser compares and applies when it opens. Wages stay
+  on the device, and there are never two versions of a plan to merge. The cost: while ShiftRun is closed, the server
+  knows a shift moved, but pay and clashes are worked out on opening.
+- **Every check compares everything.** Only the reading is incremental. A missed, repeated or reordered check does no harm.
+- **Notices only bring a check forward.** Google says some get lost, so the timetable is what is relied on: every
+  hour with notices, every 15 minutes without.
+- **An error is never an empty calendar.** Expired sign-ins, outages and missing calendars keep the last copy and its time.
+- **Google's incremental list is used directly for single events.** When a series is involved, the range is read again:
+  Google does not spell out how a changed series is reported.
+- **Outlook's list of changes is used only to ask "did anything change?"** Microsoft documents it for the default calendar
+  only, and it always carries event texts and guests, which ShiftRun does not want.
+- **Asking first is the default.** Automatic updates never cover unknown titles, possible duplicates, shifts edited by the
+  user, shifts already worked, or most of a schedule vanishing at once.
+- **History is saved with the plan**, so undo covers both. The server never receives it.

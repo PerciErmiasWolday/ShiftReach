@@ -52,7 +52,7 @@ send it yourself. It never contains your schedule.
 
 ## Your information
 
-Your schedule is in your browser. It goes to ShiftRun's server to be worked out, and is not kept there. Clearing your
+Your schedule is in your browser. It goes to ShiftRun's server to be worked out, and is not kept there unless you choose to have a calendar read on the server. Clearing your
 browser's data deletes it, and nobody can get it back, so keep a copy. When you are done, **Settings, Delete everything**
 removes it.
 

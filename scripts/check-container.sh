@@ -6,7 +6,7 @@ set -eu
 kind="${1:-app}"
 name="shiftrun-check-$$"
 port="${PORT:-8099}"
-trap 'docker rm -f "$name" >/dev/null 2>&1; docker volume rm "$name" >/dev/null 2>&1' EXIT
+trap 'docker rm -f "$name" >/dev/null 2>&1; docker volume rm "$name" "$name-sync" >/dev/null 2>&1' EXIT
 
 docker volume create "$name" >/dev/null
 if [ "$kind" = single ]; then
@@ -17,7 +17,12 @@ else
   docker run --rm -v "$name:/data" "$image" python -m app.ingest synthetic >/dev/null
   set -- --read-only --tmpfs /tmp --cap-drop ALL -v "$name:/data:ro"
 fi
+# Made-up credentials: enough for the calendar service to start. It contacts no one by itself.
+sync_key=$(openssl rand -base64 32 | tr '+/' '-_')
+if [ "$kind" != single ]; then set -- "$@" -e SHIFTREACH_SYNC_DIR=/sync -v "$name-sync:/sync"; fi
 docker run -d --name "$name" -p "127.0.0.1:$port:8000" -e SHIFTREACH_REQUESTS_PER_MINUTE=30 \
+  -e "SHIFTREACH_SYNC_KEY=$sync_key" -e SHIFTREACH_PUBLIC_URL=https://shiftrun.example \
+  -e SHIFTREACH_GOOGLE_CLIENT_ID=made-up -e SHIFTREACH_GOOGLE_CLIENT_SECRET=made-up \
   "$@" "$image" >/dev/null
 
 url="http://127.0.0.1:$port"
@@ -37,6 +42,8 @@ expect "replies are compressed" "curl -fs -o /dev/null -D - -H 'accept-encoding:
 expect "developer pages are off" "test \$(curl -s -o /dev/null -w '%{http_code}' $url/openapi.json) = 404"
 expect "a week is worked out" "curl -fs -H 'content-type: application/json' \
   -d '{\"plan\":{},\"start\":\"2027-01-04\"}' $url/api/v1/schedule/analyze | grep -q '\"earnings\"'"
+expect "the calendar service starts and can save" "curl -fs -X POST -d '{}' \
+  -H 'content-type: application/json' $url/api/v1/sync/connect/google | grep -q accounts.google.com"
 expect "the server is not root" "docker top $name | grep uvicorn | grep -q '^10001 '"
 expect "too many requests are refused" "for i in \$(seq 1 40); do curl -s -o /dev/null \
   -w '%{http_code} ' '$url/api/v1/stops/search?q=main'; done | grep -q 429"

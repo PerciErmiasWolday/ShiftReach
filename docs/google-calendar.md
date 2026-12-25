@@ -1,5 +1,8 @@
 # Connecting Google Calendar and WhenToWork
 
+This is for calendars read **in the browser**. For Outlook, and for calendars checked while ShiftRun is closed, do this
+first and then see [calendar-sync.md](calendar-sync.md).
+
 The code is finished and was tested in a browser against simulated replies that follow Google's documentation. It has
 **not been run against a real Google account**: that needs a client ID only you can create. It takes about 15 minutes.
 
@@ -38,8 +41,9 @@ Google asks this when you set up the project ([Google's explanation](https://sup
 
    Leave "Authorized redirect URIs" empty. Addresses must be https (localhost is the exception), without a path or a
    slash at the end.
-7. Copy the **client ID**, which ends in `.apps.googleusercontent.com`. If Google also shows a client secret, ignore
-   it. ShiftRun has no use for one, so never paste it anywhere.
+7. Copy the **client ID**, which ends in `.apps.googleusercontent.com`. Google also shows a client
+   secret, once. The browser has no use for it. Only the optional [calendar service](calendar-sync.md) needs it, as a
+   server setting. Never put it in a file that git tracks.
 
 ## Give it to ShiftRun
 
@@ -93,7 +97,8 @@ ShiftRun does not log in to WhenToWork and never asks for that password. Shifts 
    before going on.
 3. **In ShiftRun, connect Google Calendar and read that calendar.**
 4. **Answer "What are these?" once for each kind of title**: which job, which role, where. ShiftRun remembers.
-5. **Import again when a new schedule is published.** ShiftRun does not check by itself.
+5. **Choose what happens when it changes**: show me first, or update my schedule. ShiftRun then checks when it opens and
+   every five minutes while it is open.
 
 Nothing goes back to WhenToWork. Swapping or dropping a shift happens there.
 
@@ -109,5 +114,7 @@ Settings and sharing, Export calendar. Choose the `.ics` file in ShiftRun under 
 - The events go to `POST /api/v1/calendar/preview`, the same comparison used for files. Nothing changes until you save.
 - What you said events mean is kept in your browser with your schedule, and is part of a backup. The calendar's
   identifier is too, and for a main calendar that is your Google address.
-- Busy replies are retried three times. An expired sign-in asks you to connect again.
-- There are no sync tokens. Six months is one or two requests, which cannot drift and leave no state to recover.
+- The first check reads the whole range, later ones only what changed. If Google no longer knows where we were, or a
+  repeating event changed, the range is read again.
+- Busy replies are retried three times. Google renews a sign-in only after a click, so after about an hour ShiftRun asks
+  you to press "Sign in to Google and sync".

@@ -60,6 +60,7 @@ const LIMITS = [
   'Walks between stops are estimated in a straight line. Step-free trips follow CTA’s markings and do not know when an elevator is out of service.',
   'Pay is an estimate before tax. Overtime rates, tips and deductions are not included. Your pay stub is what counts.',
   'The weekly hours limit is a number you choose. It is not legal, tax or immigration advice.',
+  'Calendars are checked every few minutes while ShiftRun is open. A change can take that long to show, and longer if WhenToWork is slow to pass it on to Google. Check your employer’s schedule before a shift.',
   'It only suggests. Accept, swap or turn down shifts with your employer yourself.',
 ]
 
@@ -75,9 +76,14 @@ const DATA: [string, string, string][] = [
     'Sent to the server for the answer, then forgotten',
   ],
   [
-    'Google Calendar',
-    'The sign-in: in this tab only. The shifts you accept: with your schedule',
-    'Titles, places and times go to the server for the preview, then are forgotten',
+    'A calendar read in this browser',
+    'The sign-in: in this tab only. The shifts you accept, and what changed: with your schedule',
+    'Titles, places and times go to the server to be compared, then are forgotten',
+  ],
+  [
+    'A calendar read on ShiftRun’s server, only if you choose that',
+    'The server keeps the sign-in and the calendar’s titles, places and times, encrypted. Whoever runs the server holds the key',
+    'Deleted when you disconnect it, delete everything, or have not opened ShiftRun for 90 days',
   ],
   [
     'Your network address',
@@ -135,8 +141,9 @@ export function HelpPage() {
         Where your information is
       </h2>
       <p className="mt-4 leading-relaxed">
-        There are no accounts, adverts or trackers, and ShiftRun sets no cookies. It keeps no copy
-        of your schedule, so nobody can get it back for you if this browser loses it.
+        There are no accounts, adverts or trackers. ShiftRun keeps no copy of your schedule, so
+        nobody can get it back for you if this browser loses it. It sets one cookie, and only if you
+        have a calendar read on its server: that is how the server knows the calendar is yours.
       </p>
       <dl>
         {DATA.map(([what, where, leaves]) => (

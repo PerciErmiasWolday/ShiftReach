@@ -10,12 +10,21 @@ services:
       args:
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
         VITE_FEEDBACK_TO: ${VITE_FEEDBACK_TO:-}
+        VITE_MICROSOFT_CLIENT_ID: ${VITE_MICROSOFT_CLIENT_ID:-}
     environment: # empty means the default; see docs/deployment.md
       SHIFTREACH_REQUESTS_PER_MINUTE: ${SHIFTREACH_REQUESTS_PER_MINUTE:-}
       SHIFTREACH_AT_ONCE: ${SHIFTREACH_AT_ONCE:-}
       SHIFTREACH_MOST_SECONDS: ${SHIFTREACH_MOST_SECONDS:-}
+      # The optional calendar service. Off without a key; see docs/calendar-sync.md
+      SHIFTREACH_SYNC_DIR: /sync
+      SHIFTREACH_SYNC_KEY: ${SHIFTREACH_SYNC_KEY:-}
+      SHIFTREACH_PUBLIC_URL: ${SHIFTREACH_PUBLIC_URL:-}
+      SHIFTREACH_GOOGLE_CLIENT_ID: ${SHIFTREACH_GOOGLE_CLIENT_ID:-}
+      SHIFTREACH_GOOGLE_CLIENT_SECRET: ${SHIFTREACH_GOOGLE_CLIENT_SECRET:-}
+      SHIFTREACH_MICROSOFT_CLIENT_ID: ${SHIFTREACH_MICROSOFT_CLIENT_ID:-}
+      SHIFTREACH_MICROSOFT_CLIENT_SECRET: ${SHIFTREACH_MICROSOFT_CLIENT_SECRET:-}
     ports: ["127.0.0.1:8080:8000"] # this computer only; put HTTPS in front to go further
-    volumes: [schedule:/data:ro]
+    volumes: ["schedule:/data:ro", "calendars:/sync"]
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]
@@ -40,3 +49,4 @@ services:
 
 volumes:
   schedule:
+  calendars: # empty unless the calendar service is on

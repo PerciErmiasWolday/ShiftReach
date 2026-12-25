@@ -9,6 +9,7 @@ import { ConflictList } from '../components/ConflictList'
 import { MonthGrid } from '../components/MonthGrid'
 import { MonthNav } from '../components/MonthNav'
 import { WeekGrid } from '../components/WeekGrid'
+import { SyncLine } from '../components/sync/SyncLine'
 import { WeekNav, type Week } from '../components/WeekNav'
 import { addDays, chicagoToday, duration, money, monthStart } from '../format'
 import { JOB_COLORS } from '../planner/display'
@@ -52,6 +53,7 @@ export function SchedulePage({ week }: { week: Week }) {
           </button>
         </div>
       </div>
+      <SyncLine />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <div className="flex flex-wrap items-center">
           {view === 'month' ? (

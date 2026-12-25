@@ -159,7 +159,13 @@ test('a copy holds everything, comes back the same, and has no sign-in in it', (
   replaceAll({ plan: { ...full, access_token: 'ya29.secret' } as Plan, week_starts: 'sunday' })
   // What another version or a tampered file may have added does not travel on.
   const back = parseSaved(exportText())
-  expect(back).toEqual({ version: 1, plan: full, week_starts: 'sunday', is_sample: false })
+  expect(back).toEqual({
+    version: 1,
+    history: [],
+    plan: full,
+    week_starts: 'sunday',
+    is_sample: false,
+  })
   replaceAll(back)
   expect(exportText()).not.toMatch(/ya29|token|secret/)
   expect(JSON.parse(exportText())).toMatchObject({ app: 'ShiftRun', version: 1 })

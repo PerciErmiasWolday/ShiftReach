@@ -15,6 +15,12 @@ The first version meant for other people to use.
 - **Help page.** First steps, limits, where information is kept, and a way to report problems that sends nothing by itself.
 - **No silent failures.** Failed clicks, blocked storage and browsers that are too old are announced.
 - **Google Calendar.** Clear messages for blocked pop-ups, a lost connection and a calendar service that is not turned on.
+- **Calendars stay up to date.** Google Calendar and Outlook are checked when ShiftRun opens, every five minutes, and with
+  Sync now. Choose between being asked and automatic updates. A list shows old and new times, and each change can be
+  taken back. Tested against simulated accounts only.
+- **Optional calendar service.** Checks calendars on the server while ShiftRun is closed. Off unless set up.
+- **Shifts re-created under a new id** by a scheduling site keep their pay, role and notes.
+- **Refusing a change is remembered.** Before, an unticked change came back at every import.
 - **Deployment.** Ready for Fly.io, or any server with Docker and a domain name.
 
 ## Before

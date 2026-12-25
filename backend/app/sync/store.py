@@ -55,6 +55,13 @@ CREATE INDEX IF NOT EXISTS due ON calendars (next_check);
 CREATE INDEX IF NOT EXISTS of_person ON connections (person_id);
 CREATE INDEX IF NOT EXISTS of_connection ON calendars (connection_id);
 """
+# Every encrypted column.
+SEALED = {
+    "proof": ["sealed"],
+    "sign_ins": ["verifier"],
+    "connections": ["tokens"],
+    "calendars": ["remote", "copy", "hook"],
+}
 
 
 def digest(secret: str) -> bytes:
@@ -83,6 +90,22 @@ class Store:
                         "Put the old key after the new one, with a comma between them. "
                         "See docs/calendar-sync.md."
                     ) from None
+            self._use_newest_key(db)
+
+    def _use_newest_key(self, db: sqlite3.Connection) -> None:
+        """Save everything again with the first key, so that an old one can be taken away after
+        one start with both."""
+        for table, columns in SEALED.items():
+            for column in columns:
+                rows = db.execute(
+                    f"SELECT rowid AS row, {column} AS sealed FROM {table}"
+                    f" WHERE {column} IS NOT NULL"
+                ).fetchall()
+                for row in rows:
+                    db.execute(
+                        f"UPDATE {table} SET {column} = ? WHERE rowid = ?",
+                        (self.vault.rotate(row["sealed"]), row["row"]),
+                    )
 
     @contextmanager
     def open(self) -> Iterator[sqlite3.Connection]:

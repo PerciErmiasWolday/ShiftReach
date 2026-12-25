@@ -1,36 +1,39 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { previewImport, type ImportQuestion } from '../api'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { previewImport } from '../api'
 import { AnswerForm } from '../components/import/AnswerForm'
 import { ChangeGroup } from '../components/import/ChangeGroup'
-import { addDays, chicagoToday, weekStart } from '../format'
-import {
-  connectGoogle,
-  googleIsSetUp,
-  listCalendars,
-  listEvents,
-  prepareGoogle,
-  SignInExpired,
-} from '../google'
-import { acceptedByDefault, applyImport, setRules } from '../planner/edit'
-import { replaceAll, usePlanner } from '../planner/store'
-import type { Change, ImportPreview, Plan } from '../planner/types'
+import { Connect } from '../components/import/Connect'
+import { FromServer } from '../components/import/FromServer'
+import { UpdatesChoice } from '../components/sync/UpdatesChoice'
+import { acceptedByDefault, applyImport, historyOf, setRules } from '../planner/edit'
+import { current, saveChanges, usePlanner } from '../planner/store'
+import type { Calendar, Change, ImportPreview, Plan } from '../planner/types'
+import { lastFeed, noteReviewed } from '../sync/engine'
+import { asQuestion, syncWindow, type Feed } from '../sync/sources'
 import { noteCount } from '../testNotes'
 
-/** Half a year is a semester, or as far ahead as shifts are posted. */
-const DAYS_AHEAD = 180
-type Source = Pick<ImportQuestion, 'ics' | 'file_name' | 'google' | 'google_calendar_id'>
+/** What is being reviewed, and how it will be followed afterwards. */
+export type Source = Feed & Pick<Calendar, 'where'>
 
 const SECTIONS: { state: Change['state']; title: string; hint?: string }[] = [
   { state: 'new', title: 'New' },
-  { state: 'changed', title: 'Changed in the calendar', hint: 'Your pay, role and notes stay.' },
+  {
+    state: 'changed',
+    title: 'Changed in the calendar',
+    hint: 'Your pay, role and notes stay. Unticked: keep your time.',
+  },
   {
     state: 'both_changed',
     title: 'Changed in both places',
     hint: 'Ticked: use the calendar’s time. Unticked: keep yours.',
   },
-  { state: 'removed', title: 'No longer in the calendar', hint: 'Ticked ones will be deleted.' },
+  {
+    state: 'removed',
+    title: 'No longer in the calendar',
+    hint: 'Ticked ones will be deleted. Unticked ones stay, as your own.',
+  },
   {
     state: 'duplicate',
     title: 'Maybe already here',
@@ -43,14 +46,41 @@ const SECTIONS: { state: Change['state']; title: string; hint?: string }[] = [
   },
 ]
 
+/** How the way back from Google's or Microsoft's page ended, when it did not work. */
+const ENDINGS: Record<string, string> = {
+  refused: 'Nothing was connected, because the permission was not given.',
+  failed: 'The sign-in did not finish, so nothing was connected. Try again, and tick every box.',
+  full: 'ShiftRun’s server cannot take more calendars right now. Choose “In this browser” instead.',
+}
+
 export function ImportPage() {
-  const [source, setSource] = useState<Source | null>(null)
+  const [query, setQuery] = useSearchParams()
+  const { plan } = usePlanner()
+  const connected = query.get('connected')
+  const ending = ENDINGS[query.get('sync') ?? '']
+  // A calendar with changes waiting: its events were read a moment ago.
+  const [source, setSource] = useState<Source | null>(() => {
+    const calendar = plan.calendars.find((c) => c.id === query.get('calendar'))
+    const feed = calendar && lastFeed(calendar.id)
+    return feed ? { ...feed, file_name: calendar.name, where: calendar.where } : null
+  })
+  const back = () => {
+    setSource(null)
+    setQuery({}, { replace: true })
+  }
   return (
     <div className="page max-w-4xl">
       <title>Import a calendar | ShiftRun</title>
       <h1 className="headline text-5xl">Import a calendar</h1>
+      {ending && !source && (
+        <p role="alert" className="mt-4 max-w-2xl font-medium text-signal">
+          {ending}
+        </p>
+      )}
       {source ? (
-        <Review source={source} onBack={() => setSource(null)} />
+        <Review source={source} onBack={back} />
+      ) : connected ? (
+        <FromServer connection={connected} onChoose={setSource} onBack={back} />
       ) : (
         <Choose onChoose={setSource} />
       )}
@@ -86,104 +116,25 @@ function Choose({ onChoose }: { onChoose: (source: Source) => void }) {
           onChange={(event) => {
             const file = event.target.files?.[0]
             event.target.value = ''
-            if (file) void file.text().then((ics) => onChoose({ ics, file_name: file.name }))
+            if (file)
+              void file.text().then((ics) =>
+                onChoose({
+                  ics,
+                  file_name: file.name,
+                  ...syncWindow(),
+                  read_at: new Date().toISOString(),
+                }),
+              )
           }}
         />
       </section>
-      <section className="mt-10 border-t-8 border-ink pt-5" aria-labelledby="from-google">
-        <h2 id="from-google" className="subhead">
-          From Google Calendar
-        </h2>
-        {googleIsSetUp ? (
-          <Google onChoose={onChoose} />
-        ) : (
-          <p className="mt-3 max-w-2xl leading-relaxed">
-            Not available on this copy of ShiftRun yet. Until it is, export your Google calendar as
-            a file: on a computer, open Google Calendar’s settings, choose the calendar, then
-            “Export calendar”.
-          </p>
-        )}
-      </section>
+      <Connect provider="google" onChoose={onChoose} />
+      <Connect provider="outlook" onChoose={onChoose} />
       <p className="mt-10 max-w-2xl leading-relaxed text-soft">
-        WhenToWork shifts can come in the same way, if your schedule is already in one of your
-        calendars. ShiftRun never asks for your WhenToWork password.
+        WhenToWork shifts can come in through Google Calendar, if you turn on WhenToWork’s own
+        export to it. ShiftRun never asks for your WhenToWork password.
       </p>
     </>
-  )
-}
-
-function Google({ onChoose }: { onChoose: (source: Source) => void }) {
-  const { plan } = usePlanner()
-  const ready = useQuery({
-    queryKey: ['google-script'],
-    queryFn: () => prepareGoogle().then(() => true),
-    staleTime: Infinity,
-  })
-  const calendars = useMutation({
-    mutationFn: async () => {
-      await connectGoogle()
-      return listCalendars()
-    },
-  })
-  const first = weekStart(chicagoToday(), 'monday')
-  const events = useMutation({
-    mutationFn: (id: string) => listEvents(id, first, addDays(first, DAYS_AHEAD + 1)),
-    onSuccess: (google, id) => {
-      const found = calendars.data?.find((c) => c.id === id)
-      const name = found?.summaryOverride ?? found?.summary
-      onChoose({ google, google_calendar_id: id, file_name: name })
-    },
-  })
-  const error = ready.error ?? events.error ?? calendars.error
-  const expired = events.error instanceof SignInExpired
-  return (
-    <div className="mt-3 max-w-2xl">
-      <p className="leading-relaxed">
-        ShiftRun can only read: it never changes your calendar. Your sign-in stays in this browser
-        tab and is forgotten when you close it.
-      </p>
-      {(!calendars.data || expired) && (
-        <button
-          type="button"
-          className="btn mt-4"
-          disabled={!ready.data || calendars.isPending}
-          onClick={() => {
-            events.reset()
-            calendars.mutate()
-          }}
-        >
-          Connect Google Calendar
-        </button>
-      )}
-      {calendars.data && !expired && (
-        <ul className="mt-4 border-t border-rule">
-          {calendars.data.map((c) => (
-            <li key={c.id} className="flex items-center justify-between border-b border-rule py-1">
-              {c.summaryOverride ?? c.summary}
-              <button
-                type="button"
-                className="text-link min-h-11"
-                disabled={events.isPending}
-                aria-label={`Read ${c.summaryOverride ?? c.summary}`}
-                onClick={() => events.mutate(c.id)}
-              >
-                {plan.calendars.some((k) => k.id === `google:${c.id}`) ? 'Check again' : 'Read'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {error && (
-        <p role="alert" className="mt-4 font-medium text-signal">
-          {error.message}
-        </p>
-      )}
-      {ready.isError && (
-        <button type="button" className="text-link min-h-11" onClick={() => void ready.refetch()}>
-          Try again
-        </button>
-      )}
-    </div>
   )
 }
 
@@ -195,11 +146,11 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
   // A job or place added from an answer is saved to the real plan straight away; pick it up here.
   const working: Plan = { ...plan, calendars: draft.calendars }
   const [ticks, setTicks] = useState<Record<string, boolean>>({})
-  const first = weekStart(chicagoToday(), 'monday')
+  const [updates, setUpdates] = useState<Calendar['updates']>()
+  const { where, read_at } = source
   const preview = useQuery({
-    queryKey: ['import', source, first, working],
-    queryFn: () =>
-      previewImport({ ...source, plan: working, first, last: addDays(first, DAYS_AHEAD) }),
+    queryKey: ['import', source, working],
+    queryFn: () => previewImport(asQuestion(source, working)),
     placeholderData: keepPreviousData,
     retry: false,
     gcTime: 0,
@@ -229,9 +180,12 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
       </p>
     )
 
-  const name = source.google ? (source.file_name ?? data.calendar_name) : data.calendar_name
+  const synced = data.source !== 'file'
+  const name = synced ? (source.file_name ?? data.calendar_name) : data.calendar_name
   const shown: ImportPreview = { ...data, calendar_name: name }
-  const rules = working.calendars.find((c) => c.id === data.calendar_id)?.rules ?? []
+  const known = working.calendars.find((c) => c.id === data.calendar_id)
+  const rules = known?.rules ?? []
+  const chosen = updates ?? known?.updates ?? 'review'
   const isTicked = (c: Change) => ticks[c.key] ?? acceptedByDefault(c.state)
   const inState = (...states: Change['state'][]) =>
     data.changes.filter((c) => states.includes(c.state))
@@ -245,15 +199,17 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
   const apply = () => {
     const accepted = new Set([...actionable, ...declined].filter(isTicked).map((c) => c.key))
     const next = applyImport(working, shown, accepted)
-    replaceAll(
-      {
-        plan: {
-          ...next,
-          calendars: next.calendars.map((c) => (c.id === data.calendar_id ? { ...c, name } : c)),
-        },
-      },
-      `${name} imported.`,
+    const calendars = next.calendars.map((c) =>
+      c.id === data.calendar_id ? { ...c, name, ...(synced && { where, updates: chosen }) } : c,
     )
+    const before = current().is_sample ? [] : historyOf(working, shown, accepted, 'you')
+    saveChanges({ ...next, calendars }, before, `${name} imported.`)
+    if (synced)
+      noteReviewed(
+        data.calendar_id,
+        read_at,
+        unanswered.map(([title]) => title),
+      )
     noteCount('calendars_imported')
     void navigate('/schedule')
   }
@@ -392,6 +348,12 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
             ))}
           </ul>
         </details>
+      )}
+
+      {synced && (
+        <div className="mt-10">
+          <UpdatesChoice name={name} value={chosen} onChange={setUpdates} />
+        </div>
       )}
 
       {(count > 0 || !unanswered.length) && (

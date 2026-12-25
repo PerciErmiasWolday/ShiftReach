@@ -8,8 +8,9 @@ Reviewed December 25, 2026, by reading the code and testing the built container 
 |---|---|---|
 | Shifts, classes, wages, places, pay stubs | Browser storage. Sent to ShiftRun's server with each question | On the device only. The server answers and forgets |
 | Calendar files | Read by the server for the preview | No |
-| Google Calendar events | From Google to the browser, then as a calendar file above | Only what the user imports |
-| Google sign-in token | The page's memory | Gone when the tab closes |
+| Calendar read in the browser | From Google or Microsoft to the browser, then as a calendar file above | Only what the user accepts, and the history of changes, on the device |
+| Its sign-in | The page's memory | Gone when the tab closes |
+| Calendar read on the server (off unless the operator sets it up and the user chooses it) | From Google or Microsoft to ShiftRun's server | Titles, places, times and the sign-in, encrypted, until disconnected or 90 days unused |
 | Trip and ride-home questions | Sent in the request body, never in an address | In that tab's history only |
 | Stop searches | In the address of the request, such as `?q=belmont` | No. The access log is off, but a host's own log could hold them |
 | A visitor's network address | The server's memory, to limit requests | Forgotten about a minute after the last request |
@@ -17,12 +18,15 @@ Reviewed December 25, 2026, by reading the code and testing the built container 
 | Test notes: times and counts, no names, places or pay | The device, only if switched on under Help | Until switched off |
 | Reports | Written on the Help page, sent by the person's own email or form | Wherever they send them |
 
-- No accounts, cookies, analytics or adverts. Fonts come from ShiftRun itself.
-- No third party is contacted unless Google Calendar is set up and the import page is used.
+- No accounts, analytics or adverts. Fonts come from ShiftRun itself. One cookie, only for a calendar read on the
+  server: a random secret that page code cannot read. The server keeps a hash of it.
+- No third party is contacted unless the import page is used or a calendar is connected.
+- The calendar service never receives jobs, pay, saved places or notes. Its key is with whoever runs the server, who
+  could therefore read those calendars. The encryption protects a stolen disk or backup, not against the operator.
 - The access log is off. Error replies never contain what was typed, and API replies are marked `no-store`.
 - Location access is switched off by a header, so the page cannot even ask.
 - Delete everything, and download a copy, are both in Settings. Restoring asks first and can be undone.
-- A backup holds only what the person entered. A Google sign-in is never in it; the calendar's identifier is, and for a
+- A backup holds only what the person entered. The history of calendar changes is included. A sign-in is never in it; the calendar's identifier is, and for a
   main calendar that is a Google address.
 
 **What remains**

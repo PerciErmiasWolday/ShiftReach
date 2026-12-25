@@ -20,8 +20,9 @@ rides home against the official Chicago Transit Authority schedule.
 - **What if**: try a change, such as finishing late or losing a shift, before making it.
 - **Clashes**: overlaps, and gaps too short to close up, travel and get ready. Travel comes from the
   CTA schedule once you pick a stop for each place, or from your own estimate.
-- **Import**: bring shifts and classes in from an `.ics` file, or from Google Calendar once
-  [set up](docs/google-calendar.md). You see every change first; importing again only updates.
+- **Calendars**: bring shifts and classes in from an `.ics` file, or connect Google Calendar or Outlook once
+  [set up](docs/calendar-sync.md). ShiftRun then looks for new, moved and cancelled shifts by itself, and either asks you
+  or updates the schedule. Your pay rates, jobs, places and notes stay. Every change is listed and can be taken back.
 - **Commute**: for one shift, the last CTA ride home and how late you can leave. Or plan any trip,
   leaving at or arriving by a time, with up to three changes. Both can be limited to step-free trips.
 - **Backups and help**: download, check and restore a copy of everything; a help page with first steps,
@@ -29,7 +30,8 @@ rides home against the official Chicago Transit Authority schedule.
 - **Your own ways to travel**: give a time, a price and how you go (on foot, bike, car, shared ride).
   ShiftRun warns you when your car or bike would be somewhere else.
 
-Your schedule is saved in your browser. The server works out the answers and keeps nothing.
+Your schedule is saved in your browser. The server works out the answers and keeps nothing, unless you
+choose to have a calendar read on it while ShiftRun is closed.
 
 ## Run it
 
@@ -71,6 +73,7 @@ This downloads the CTA schedule and then keeps it up to date.
 | [Deployment](docs/deployment.md) | Hosts and prices, steps, watching it, going back |
 | [Private GitHub repository](docs/github.md) | Publishing the code safely |
 | [Google Calendar and WhenToWork](docs/google-calendar.md) | Connecting a real account |
+| [Calendar sync](docs/calendar-sync.md) | Outlook, and calendars checked while ShiftRun is closed |
 | [Beta plan](docs/beta-plan.md) and [guide for testers](docs/beta-guide.md) | Who, what to ask, what to measure |
 | [Changes](CHANGELOG.md) | By version |
 
@@ -97,8 +100,8 @@ was checked for accessibility, is in [docs/privacy-and-accessibility.md](docs/pr
 - **Optimize looks at one week at a time**, and only suggests. Accept shifts with your employer yourself.
 - **The weekly hours limit is a number you choose.** It is not legal, tax or immigration advice.
 - **CTA fares are one price per trip** that you enter. Passes and transfer discounts are not modelled.
-- **Google Calendar sync has not been tried with a real account.** It needs a client ID; see
-  [docs/google-calendar.md](docs/google-calendar.md).
+- **Calendar sync has not been tried with a real Google or Microsoft account.** It was tested against simulated ones. It
+  needs client IDs only you can create; see [docs/calendar-sync.md](docs/calendar-sync.md).
 - **All-day and multi-day events** are listed but not imported.
 - **One browser.** There is no sync between devices. Settings has a backup and restore.
 - **Not for plain http.** It works there, but others on the network could read what you send. The page says so.

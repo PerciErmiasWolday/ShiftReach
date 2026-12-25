@@ -30,6 +30,9 @@ export function forgetEverything() {
 /** False on plain http, where others on the network can read what is sent. */
 export const isPrivateConnection = () => window.isSecureContext !== false
 
+/** Leave for another site. */
+export const goTo = (url: string) => window.location.assign(url)
+
 export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text) // missing on plain http

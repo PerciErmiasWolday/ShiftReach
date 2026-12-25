@@ -100,6 +100,10 @@ export interface Calendar {
   rules: Rule[]
   declined: string[]
   imported_at: string | null
+  /** For calendars that are checked again and again. Left out: 'review'. */
+  updates?: 'review' | 'auto'
+  /** Who reads it. Left out: 'browser'. */
+  where?: 'browser' | 'server'
 }
 export interface Change {
   key: string
@@ -127,10 +131,25 @@ export interface Change {
 export interface ImportPreview {
   calendar_id: string
   calendar_name: string
-  source: 'file' | 'google'
+  source: 'file' | 'google' | 'outlook'
   changes: Change[]
   unreadable: number
   read_at: string
+}
+/** One thing a calendar changed, or tried to. `before` and `after` are whole, so it can be taken
+ * back later with its pay and notes. */
+export interface HistoryEntry {
+  id: string
+  /** Shared by everything saved together. */
+  at: string
+  calendar_id: string
+  calendar: string
+  title: string
+  what: 'added' | 'changed' | 'removed' | 'kept'
+  by: 'auto' | 'you'
+  before: Commitment | null
+  after: Commitment | null
+  undone?: boolean
 }
 export interface Plan {
   settings: {

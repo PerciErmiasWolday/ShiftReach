@@ -8,6 +8,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -737,17 +738,24 @@ def test_people_who_stop_coming_are_forgotten(world: World) -> None:
 
 
 def test_the_key_can_be_replaced_but_not_lost(world: World) -> None:
+    shift(world)
     id = world.follow()
-    new = Fernet.generate_key()
-    settings = world.settings
-    both = MultiFernet([Fernet(new), Fernet(KEY)])
-    reopened = SyncService(SyncSettings(both, *[getattr(settings, n) for n in
-                                                ("public_url", "folder", "clients")]))  # fmt: skip
-    app.dependency_overrides[running] = lambda: reopened
-    assert world.feed(id)["name"] == "WhenToWork"
+    new = Fernet(Fernet.generate_key())
+
+    def restart(*keys: Fernet) -> None:
+        http = httpx.Client(transport=httpx.MockTransport(world._route))
+        world.service = SyncService(
+            replace(world.settings, vault=MultiFernet(keys)), http, world.clock
+        )
+
     with pytest.raises(SystemExit, match="old key"):
-        SyncService(SyncSettings(MultiFernet([Fernet(new)]), *[getattr(settings, n) for n in
-                                 ("public_url", "folder", "clients")]))  # fmt: skip
+        restart(new)
+    restart(new, Fernet(KEY))
+    restart(new)  # after one start with both, the old one is not needed
+    assert world.feed(id)["name"] == "WhenToWork" and world.ids(id) == ["a"]
+    shift(world, "b")
+    world.later(2 * 3600)
+    assert world.ids(id) == ["a", "b"]
 
 
 def test_a_full_server_says_so(world: World) -> None:

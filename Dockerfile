@@ -12,7 +12,10 @@ COPY frontend/ ./
 ARG VITE_GOOGLE_CLIENT_ID=""
 # Where reports go: an email address or an https form. Visible to everyone who opens the page.
 ARG VITE_FEEDBACK_TO=""
-ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID VITE_FEEDBACK_TO=$VITE_FEEDBACK_TO
+# Public as well, for Outlook.
+ARG VITE_MICROSOFT_CLIENT_ID=""
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID VITE_FEEDBACK_TO=$VITE_FEEDBACK_TO \
+    VITE_MICROSOFT_CLIENT_ID=$VITE_MICROSOFT_CLIENT_ID
 RUN npm run build
 
 FROM python:3.12-slim AS app
@@ -21,7 +24,7 @@ ENV PYTHONUNBUFFERED=1 SHIFTREACH_DATA_DIR=/data SHIFTREACH_WEB_DIR=/srv/web
 COPY backend/pyproject.toml backend/constraints.txt ./
 COPY backend/app ./app
 RUN pip install --no-cache-dir --no-compile -c constraints.txt . \
-    && useradd --system --uid 10001 shiftrun && mkdir /data && chown shiftrun /data
+    && useradd --system --uid 10001 shiftrun && mkdir /data /sync && chown shiftrun /data /sync
 COPY --from=pages /build/dist ./web
 USER shiftrun
 VOLUME /data

@@ -1,6 +1,7 @@
 /** Pure changes to a plan. Each returns a new plan and leaves the old one alone, for undo. */
 import { newId } from '../id'
 import type {
+  HistoryEntry,
   Goal,
   Paycheck,
   WorkRecord,
@@ -132,8 +133,14 @@ export function applyImport(plan: Plan, preview: ImportPreview, accepted: Set<st
   const declined = new Set(calendar.declined)
   for (const { key, state, commitment, keep, existing_id } of preview.changes) {
     const yes = accepted.has(key)
+    const mine = existing_id ? commitments.get(existing_id) : undefined
     if (state === 'removed' || state === 'missing') {
-      if (yes && existing_id) commitments.delete(existing_id)
+      if (yes && mine) commitments.delete(mine.id)
+      // Kept although the calendar dropped it: from now on it is the user's own.
+      else if (mine && state === 'removed') commitments.set(mine.id, { ...mine, source: null })
+    } else if (state === 'unchanged') {
+      // The calendar gave the same event a new id.
+      if (commitment) commitments.set(commitment.id, commitment)
     } else if (yes && commitment) {
       commitments.set(commitment.id, commitment)
       declined.delete(key)
@@ -149,6 +156,90 @@ export function applyImport(plan: Plan, preview: ImportPreview, accepted: Set<st
       imported_at: preview.read_at,
     }),
   }
+}
+
+/** The record of what applyImport does with the same `accepted`. */
+export function historyOf(
+  plan: Plan,
+  preview: ImportPreview,
+  accepted: Set<string>,
+  by: HistoryEntry['by'],
+): HistoryEntry[] {
+  const at = new Date().toISOString()
+  return preview.changes.flatMap(({ key, state, title, commitment, keep, existing_id }) => {
+    const before = plan.commitments.find((c) => c.id === existing_id) ?? null
+    const yes = accepted.has(key)
+    const gone = state === 'removed' || state === 'missing'
+    let what: HistoryEntry['what']
+    if (yes && gone && before) what = 'removed'
+    else if (yes && commitment && !gone) what = before ? 'changed' : 'added'
+    else if (before && (keep || state === 'removed')) what = 'kept'
+    else return []
+    const after = what === 'removed' ? null : what === 'kept' ? before : commitment
+    return [
+      {
+        id: newId(), at, calendar_id: preview.calendar_id, calendar: preview.calendar_name,
+        title, what, by, before, after,
+      },
+    ] // prettier-ignore
+  })
+}
+
+/** Whether taking this back would still mean something. */
+export const canTakeBack = (plan: Plan, { what, before, after, undone }: HistoryEntry) => {
+  if (undone || what === 'kept') return false
+  // A new title or place alone leaves nothing to go back to: the calendar's words are the record.
+  if (what === 'changed' && before?.date === after?.date && before?.start === after?.start)
+    if (before?.end === after?.end && before?.title === after?.title) return false
+  const id = (after ?? before)?.id
+  return plan.commitments.some((c) => c.id === id) !== (what === 'removed')
+}
+/** Go back to how it was before the calendar changed it. The calendar itself is not touched, and
+ * the next check does not bring the change back. */
+export function takeBack(plan: Plan, { what, before, after }: HistoryEntry): Plan {
+  if (what === 'added' && after) return deleteCommitment(plan, after.id)
+  if (!before) return plan
+  if (what === 'removed') return saveCommitment(plan, { ...before, source: null })
+  // Only what the calendar decides. Pay or notes edited since then stay.
+  const { date, start, end, title } = before
+  return {
+    ...plan,
+    commitments: plan.commitments.map((c) =>
+      c.id === before.id ? { ...c, date, start, end, title } : c,
+    ),
+  }
+}
+
+/** Fewer than this many at once is an ordinary week, however small the calendar. */
+const MANY = 3
+/**
+ * What may be applied without asking, for a calendar the user trusts. Never anything that needs a
+ * judgement: an unknown title, a possible duplicate, or something the user changed as well.
+ */
+export function trustedChanges(plan: Plan, preview: ImportPreview, today: string): Set<string> {
+  const mine = plan.commitments.filter(
+    (c) => c.source?.calendar_id === preview.calendar_id && c.date >= today,
+  )
+  const removed = preview.changes.filter((change) => {
+    const c = mine.find((x) => x.id === change.existing_id)
+    // Something already worked, edited or annotated is not dropped quietly.
+    return (
+      change.state === 'removed' &&
+      c?.source &&
+      c.date === c.source.date &&
+      c.start.slice(0, 5) === c.source.start.slice(0, 5) &&
+      c.end.slice(0, 5) === c.source.end.slice(0, 5) &&
+      !c.notes
+    )
+  })
+  // Most of a schedule vanishing at once is more often a mistake somewhere than the truth.
+  const suspicious = removed.length >= MANY && removed.length > mine.length / 2
+  return new Set(
+    [
+      ...preview.changes.filter((c) => c.state === 'new' || c.state === 'changed'),
+      ...(suspicious ? [] : removed),
+    ].map((c) => c.key),
+  )
 }
 
 const calendarFor = (plan: Plan, preview: ImportPreview): Calendar =>

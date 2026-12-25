@@ -266,6 +266,11 @@ are a hash of that identity, so saving the same import twice cannot create two s
 **How it is tested.** Each row above is a test. Another imports twice and requires the plan to be
 byte-for-byte equal.
 
+**A shift that was deleted and made again.** Some scheduling sites do not change a shift: they delete it and add a new one
+with a new id. Matching by id alone would lose your pay and notes. So before comparing, `_find_recreated` looks at accepted
+events that are gone and events that are new. Same title and same time: the same shift. Same title and same day, with
+exactly one gone and one new: it was moved. Two new for one gone: nothing is guessed, and all three are shown.
+
 **Exercise.** Do the same for the event's place: if the calendar's location text maps to one of your
 places, offer to change the place too.
 

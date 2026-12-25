@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react'
 import { forgetEverything } from '../device'
 import { VERSION as APP_VERSION } from '../version'
-import type { Location, Plan } from './types'
+import type { Commitment, HistoryEntry, Location, Plan } from './types'
 
 const KEY = 'shiftrun.planner'
 /** The shape of what is saved and of backup files. Raise it when an older ShiftRun could not cope,
@@ -19,7 +19,10 @@ export interface Saved {
   plan: Plan
   week_starts: 'monday' | 'sunday'
   is_sample: boolean
+  /** What calendars changed, newest first. Saved with the plan so that undo covers both. */
+  history: HistoryEntry[]
 }
+const MOST_HISTORY = 300
 interface State extends Saved {
   /** Set when the last change could not be written, or saved data could not be read. */
   problem: string | null
@@ -59,6 +62,7 @@ const fresh: State = {
   plan: emptyPlan,
   week_starts: 'monday',
   is_sample: false,
+  history: [],
   problem: null,
   undo: null,
 }
@@ -67,6 +71,21 @@ export class NewerVersion extends Error {
   constructor() {
     super('This was saved by a newer version of ShiftRun. Reload the page and try again.')
   }
+}
+
+/** The server never sees the history, so a damaged file is caught here. */
+function isEntry(entry: Partial<HistoryEntry> | null): entry is HistoryEntry {
+  const fits = (c?: Partial<Commitment> | null) =>
+    c === null || [c?.id, c?.date, c?.start, c?.end].every((part) => typeof part === 'string')
+  return (
+    [entry?.id, entry?.title, entry?.calendar, entry?.calendar_id].every(
+      (part) => typeof part === 'string',
+    ) &&
+    !Number.isNaN(Date.parse(entry?.at ?? '')) &&
+    ['added', 'changed', 'removed', 'kept'].includes(entry?.what ?? '') &&
+    fits(entry?.before) &&
+    fits(entry?.after)
+  )
 }
 
 /** Checks the outline only. The server checks every field before a backup file is accepted. */
@@ -90,6 +109,7 @@ export function parseSaved(text: string): Saved {
     },
     week_starts: data.week_starts === 'sunday' ? 'sunday' : 'monday',
     is_sample: data.is_sample === true,
+    history: Array.isArray(data.history) ? data.history.filter(isEntry).slice(0, MOST_HISTORY) : [],
   }
 }
 
@@ -129,8 +149,8 @@ function publish(next: State) {
   listeners.forEach((listener) => listener())
 }
 
-function write({ version, plan, week_starts, is_sample }: Saved, undo: State['undo']) {
-  const saved: Saved = { version, plan, week_starts, is_sample }
+function write({ version, plan, week_starts, is_sample, history }: Saved, undo: State['undo']) {
+  const saved: Saved = { version, plan, week_starts, is_sample, history }
   let problem: string | null = null
   try {
     localStorage.setItem(KEY, JSON.stringify(saved))
@@ -145,7 +165,10 @@ const saved = (): Saved => ({
   plan: state.plan,
   week_starts: state.week_starts,
   is_sample: state.is_sample,
+  history: state.history,
 })
+/** For code outside components. */
+export const current = saved
 
 /** Change the plan. Give `label` for anything the user may want to take back. */
 export function update(change: (plan: Plan) => Plan, label?: string) {
@@ -154,6 +177,9 @@ export function update(change: (plan: Plan) => Plan, label?: string) {
 }
 export const replaceAll = (next: Partial<Saved>, label?: string) =>
   write({ ...saved(), ...next }, label ? { label, saved: saved() } : null)
+/** Save what a calendar changed, together with the record of it. */
+export const saveChanges = (plan: Plan, entries: HistoryEntry[], label?: string) =>
+  replaceAll({ plan, history: [...entries, ...state.history].slice(0, MOST_HISTORY) }, label)
 export const undo = () => state.undo && write(state.undo.saved, null)
 export const dismissUndo = () => publish({ ...state, undo: null })
 /** Everything the user has entered, and nothing else: a Google sign-in is never part of it. */

@@ -16,7 +16,8 @@ Those steps need you (section 3).
 | Backups | One file with everything, checked before restoring, a preview first, undo, delete everything |
 | Help, first steps, problem reports, backup reminder, version | Added in the existing look |
 | Containers, HTTPS, checks for GitHub | Ready |
-| Google Calendar | Built and tested against simulated replies only |
+| Google Calendar and Outlook, kept up to date | Built and tested against simulated accounts only |
+| Calendar service on the server | Optional and off. Built and tested against simulated accounts only |
 
 ### What was tested
 
@@ -51,7 +52,7 @@ Those steps need you (section 3).
 | No contact address for reports. Without one, the page says "Send it to the person who invited you" | No, but choose one |
 | Never tried on a real iPhone or Android phone | Try yours first |
 | The checks have never run on GitHub | No |
-| Google Calendar has never met a real account. Calendar files work without it | Only for Google |
+| Google Calendar and Outlook have never met a real account. Calendar files work without them | Only for those |
 | `fly.toml` was not tried on Fly.io. Speed there is unknown | You will see on the first deploy |
 | No session with a screen reader by someone who uses one | No, but plan it |
 
@@ -98,7 +99,8 @@ extra there, at $0.02 per GB, which is cents for a beta. If the machine is too s
 - CTA only. No Metra or Pace.
 - Pay is before tax, without overtime, tips or deductions.
 - One browser on one device. Moving means copying a file.
-- Shifts from a calendar change only when you import again.
+- A calendar read in the browser is checked only while ShiftRun is open, after a sign-in click. Checking while it is
+  closed needs the optional [calendar service](calendar-sync.md).
 - One server. If it stops, trips and pay stop until it is back. Schedules are safe in people's browsers.
 - People on one network share a request limit (240 a minute). A full classroom might reach it; raise it then.
 - When two confirmed commitments overlap, a car or bike is used, and there are many offers, the optimizer may not check

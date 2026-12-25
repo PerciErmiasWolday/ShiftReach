@@ -14,6 +14,11 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
 })
 
 export const clock = (iso: string) => clockFormat.format(new Date(iso))
+/** "10:42 AM" today, "Tue, Jan 5 at 10:42 AM" before that. */
+export const moment = (iso: string) =>
+  dayFormat.format(new Date(iso)) === dayFormat.format(Date.now())
+    ? clock(iso)
+    : `${day(iso)} at ${clock(iso)}`
 export const day = (iso: string) => dayFormat.format(new Date(iso))
 
 /** Today's date in Chicago as YYYY-MM-DD. */
