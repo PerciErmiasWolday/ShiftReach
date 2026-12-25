@@ -7,6 +7,7 @@ import { CommuteTabs } from '../components/Tabs'
 import { StopPicker } from '../components/StopPicker'
 import { TrainScene } from '../components/TrainScene'
 import { chicagoToday, dateLabel } from '../format'
+import { usePlanner } from '../planner/store'
 
 /** Passed between pages in memory, never in the URL: it holds where someone lives and works. */
 export interface RideState {
@@ -60,6 +61,7 @@ export function HomePage() {
 
 function RideForm() {
   const navigate = useNavigate()
+  const { plan } = usePlanner()
   const previous = useLocation().state as RideState | null
   const feed = useQuery({ queryKey: ['feed'], queryFn: getFeed })
 
@@ -78,7 +80,12 @@ function RideForm() {
   const example = useMutation({
     mutationFn: getExample,
     onSuccess: (request) =>
-      navigate('/results', { state: { request, isExample: true } satisfies RideState }),
+      navigate('/results', {
+        state: {
+          request: { ...request, step_free: plan.settings.step_free },
+          isExample: true,
+        } satisfies RideState,
+      }),
   })
 
   const sameStop = work !== null && work.place_id === home?.place_id
@@ -95,6 +102,7 @@ function RideForm() {
       shift_end: end,
       ends_next_day: morning && nextDay,
       boarding_buffer_minutes: 2,
+      step_free: plan.settings.step_free,
       ...preferences,
     }
     navigate('/results', { state: { request, work, home } satisfies RideState })

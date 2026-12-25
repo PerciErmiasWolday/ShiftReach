@@ -5,7 +5,7 @@ Two questions, asked of occurrences sorted by start time:
   2. When they do not, is the gap long enough to close up, travel and get ready?
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from itertools import pairwise
 from typing import Literal
@@ -27,6 +27,7 @@ ConflictType = Literal[
     "UNKNOWN_TRAVEL",
     "NO_TRANSPORTATION",
     "SHORT_REST",
+    "VEHICLE_ELSEWHERE",
 ]
 Severity = Literal["blocking", "warning", "unknown"]
 
@@ -226,7 +227,51 @@ def check_travel(
                             suggestions=[f"Start {b.title} later, or arrange another way there."],
                         )
                     )
+    if plan.settings.step_free:  # there may be other buses and trains, so do not deny them
+        conflicts = [
+            replace(c, summary=c.summary.replace("No bus or train", "No step-free bus or train"))
+            for c in conflicts
+        ]
     return conflicts, journeys
+
+
+def check_vehicles(journeys: list[Journey], plan: Plan) -> list[Conflict]:
+    """A car or bike has to be where the trip starts. Follow each one through the week.
+
+    `journeys` are the trips that will really be made: confirmed commitments only.
+    """
+    names = {p.id: p.name for p in plan.locations}
+    trips = sorted(
+        ((j, j.trip) for j in journeys if j.trip and j.from_location != j.to_location),
+        key=lambda pair: pair[1].leave,
+    )
+    found = []
+    for way, noun, verb in (("car", "car", "drive"), ("bike", "bike", "cycle")):
+        parked = plan.settings.home_location_id  # None: not known
+        for j, trip in trips:
+            if trip.way == way:
+                if parked not in (None, j.from_location):
+                    found.append(
+                        Conflict(
+                            type="VEHICLE_ELSEWHERE",
+                            severity="warning",
+                            keys=tuple(k for k in (j.from_key, j.to_key) if k),
+                            summary=f"You {verb} from {names[j.from_location]} to "
+                            f"{names[j.to_location]}, but your {noun} is at {names[parked or '']}.",
+                            available_minutes=0,
+                            required_minutes=None,
+                            from_location=j.from_location,
+                            to_location=j.to_location,
+                            suggestions=[
+                                f"Take the {noun} on the trips before, or go another way this time."
+                            ],
+                        )
+                    )
+                parked = j.to_location
+            elif trip.source == "your_estimate" and trip.way is None:
+                # They may have taken it. Say nothing until its place is certain again.
+                parked = None if parked == j.from_location else parked
+    return found
 
 
 def check_rest(items: list[Occurrence], minimum: int | None) -> list[Conflict]:

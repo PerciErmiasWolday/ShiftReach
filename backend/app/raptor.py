@@ -13,7 +13,7 @@ reverse every line and negate every time, and the latest departure becomes an ea
 """
 
 from bisect import bisect_left
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 
@@ -32,6 +32,7 @@ class Line:
     arrivals: Sequence[Sequence[int]]
     departures: Sequence[Sequence[int]]
     trips: Sequence[int]
+    step_free: bool = True  # vehicles known to take a wheelchair
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ class Found:
 
 
 Walks = Mapping[int, Iterable[tuple[int, int]]]
+BEFORE_EVERYTHING = -(1 << 62)
 
 
 def search(
@@ -89,17 +91,21 @@ def search(
     max_rides: int,
     change_seconds: int,
     latest: int,
+    barred: Collection[int] | None = None,
 ) -> list[Found]:
     """The best arrival for each number of rides, when more rides mean arriving earlier.
 
     `sources` maps each starting stop to the time the traveller is there. `latest` is the last
     arrival worth knowing about. `change_seconds` is the margin kept when changing vehicles.
+    `barred` asks for a step-free journey: only step-free lines, never using these stops.
     """
     # Two records of the earliest arrival at each stop so far. A ride that arrives a little after
     # someone could have walked there still matters: its passenger may walk on, and the walker,
     # who has had their one walk, may not. So rides are only compared with other rides.
-    by_ride: dict[int, int] = {}
-    best: dict[int, int] = {}
+    # A barred stop starts out as "already reached before everything", so nothing can improve on it
+    # and it is never used. The loops below need no extra check.
+    by_ride: dict[int, int] = dict.fromkeys(barred or (), BEFORE_EVERYTHING)
+    best: dict[int, int] = dict(by_ride)
     limit = latest + 1  # beat this to matter; tightens each time a target is reached
     answers: list[Found] = []
 
@@ -118,6 +124,8 @@ def search(
                     if position < first.get(line_index, 1 << 30):
                         first[line_index] = position
             for line_index, position in first.items():
+                if barred is not None and not layer.lines.lines[line_index].step_free:
+                    continue
                 _ride(
                     layer.lines.lines[line_index], position, layer.start, reached, margin, by_ride,
                     limit, targets, found,

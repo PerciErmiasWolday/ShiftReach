@@ -10,6 +10,7 @@ const place = (id: string, name: string): Place => ({
   place_id: id,
   name,
   is_station: true,
+  step_free: 'yes',
   routes: [
     { label: 'Demo Line', name: 'Demo Line', mode: 'train', color: '#2e5b47', text_color: '#fff' },
   ],
@@ -98,6 +99,7 @@ const request: RideHomeRequest = {
   max_wait_minutes: 45,
   max_commute_minutes: 90,
   max_transfers: 0,
+  step_free: false,
 }
 
 let sent: { url: string; body?: unknown }[]

@@ -135,6 +135,27 @@ page, an evening of rides home with changes about 2.3 s, memory about 290 MB.
 
 Measured with 21 offers in one week on the real CTA schedule: at most 1.5 s the first time, 0.02 s after.
 
+## Decisions in milestone 6
+
+- **Step-free is a restriction on the same search**, not a second one. Stops with steps start out as
+  "already reached before everything", so nothing can improve on them. Trips on vehicles with steps are
+  kept in lines of their own, which can be skipped whole.
+- **"Not stated" is treated as "no".** A wrong guess could strand someone. The page says which it was.
+- **Walking, cycling, driving and shared rides are the user's own estimates.** Calculating them needs a
+  street map and a routing engine. A public one would be sent people's home and work locations.
+- **Cars and bikes are followed through the week** (`check_vehicles`), starting at home. This is a warning,
+  never a clash, because ShiftRun only knows what it was told.
+
+What each remaining provider needs:
+
+| Provider | Needed from the project owner |
+|---|---|
+| Metra schedule | Accept the License Agreement at metra.com/developers. Then the importer needs to combine feeds: prefix each agency's ids, and use the dates that both cover |
+| Pace schedule | The current download address from Pace, and acceptance of the terms inside the zip |
+| Live CTA arrivals | Free Train Tracker and Bus Tracker API keys, kept on the server. Also a rule for how old an answer may be |
+| Walking, cycling and driving times | A self-hosted routing engine with OpenStreetMap data, or a paid service and its privacy terms |
+| Shared-ride prices | An official partner API. Until then, the user's own figure |
+
 ## Decisions in milestone 7
 
 - **One container for pages and API.** One address means no cross-origin rules. `web.py` serves the
@@ -203,7 +224,7 @@ Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404)
 | 3. Calendar import: `.ics` files, then Google Calendar | Files done. Google written, waiting for an OAuth client ID that only the project owner can create |
 | 4. Months, pay periods, transport costs, income goals, actual hours | Done |
 | 5. Choosing between optional shifts, what-if scenarios | Done, one week at a time |
-| 6. More transport providers | Each needs a real data source |
+| 6. More transport providers | Step-free trips and your own ways to travel are done. Other agencies and live data wait for the table above |
 | 7. Docker, CI, automatic refresh, benchmarks, reviews | Done, except choosing a host. CI has not run on GitHub yet, because nothing is pushed |
 
 How each requested feature stands against the code:
@@ -214,11 +235,11 @@ How each requested feature stands against the code:
 | Employers, roles, dated rates, overrides, week view, overlap and travel checks | Implemented in milestone 1 |
 | Limits on weekly hours and rest, monthly view | Implemented in milestone 4 |
 | Transfers, latest departure, travel-aware clashes | Implemented in milestone 2 |
-| Step-free journeys (the feed has the data; it is not imported yet) | Requires extension |
+| Step-free journeys, and where the car or bike is parked | Implemented in milestone 6 |
 | `.ics` import, Google Calendar reading | Implemented in milestone 3 |
 | Income goals, pay reconciliation, optimizer, what-ifs | Implemented in milestones 4 and 5 |
 | Metra, Pace, walking routes, live data | Requires an external integration |
-| Where the car is parked in mixed trips, rideshare prices | Requires future research |
+| Park-and-ride within one trip, rideshare prices | Requires future research |
 
 ## Main risks
 

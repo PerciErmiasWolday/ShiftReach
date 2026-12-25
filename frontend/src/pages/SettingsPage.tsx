@@ -83,6 +83,22 @@ export function SettingsPage() {
             <option value={3}>3</option>
           </select>
         </Field>
+        <div>
+          <label className="flex min-h-11 items-center gap-3 font-semibold">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-ink"
+              aria-describedby="step-free-hint"
+              checked={plan.settings.step_free}
+              onChange={(event) => setting({ step_free: event.target.checked })}
+            />
+            Only step-free bus and train trips
+          </label>
+          <p id="step-free-hint" className="text-sm text-soft">
+            Uses only stops and vehicles marked wheelchair accessible. It does not know when an
+            elevator is out of service.
+          </p>
+        </div>
         <Field label="What one bus or train trip costs you" hint="Leave empty if you have a pass.">
           <MoneyInput
             unit="a trip"

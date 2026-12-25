@@ -38,10 +38,13 @@ export interface Location {
   stop_name: string | null
   walk_minutes: number
 }
+export type Way = 'walk' | 'bike' | 'car' | 'shared_ride'
 export interface TravelTime {
   from_id: string
   to_id: string
   minutes: number
+  /** How you go. Empty when you have not said. */
+  way?: Way | null
   /** Money for one trip, such as a shared ride. Empty means free. */
   cost?: string | null
 }
@@ -136,6 +139,7 @@ export interface Plan {
     home_location_id: string | null
     buffer_minutes: number
     max_transfers: number
+    step_free: boolean
     fare: string | null
     max_week_minutes: number | null
     min_rest_minutes: number | null
@@ -214,6 +218,7 @@ export interface Conflict {
     | 'UNKNOWN_TRAVEL'
     | 'NO_TRANSPORTATION'
     | 'SHORT_REST'
+    | 'VEHICLE_ELSEWHERE'
   severity: 'blocking' | 'warning' | 'unknown'
   /** Two commitments, or one when the problem is getting to or from home. */
   keys: string[]

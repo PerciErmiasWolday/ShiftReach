@@ -17,6 +17,7 @@ from app.planner.conflicts import (
     cannot_attend,
     check_rest,
     check_travel,
+    check_vehicles,
     find_overlaps,
 )
 from app.planner.earnings import Earnings, summarize
@@ -77,6 +78,7 @@ def work_out(plan: Plan, start: date, days: int, conn: sqlite3.Connection | None
     # Optional shifts change the route, so confirmed travel is worked out without them.
     firm = [o for o in everything if o.firm]
     confirmed = journeys if len(firm) == len(everything) else check_travel(firm, plan, finder)[1]
+    conflicts += check_vehicles(confirmed, plan)
     return WorkOut(
         dates=dates,
         everything=everything,

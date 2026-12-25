@@ -1,8 +1,10 @@
 """Searches with changes. Times come from the timetable at the top of app/synthetic.py."""
 
 import sqlite3
+import zipfile
 from array import array
 from collections import defaultdict
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -16,7 +18,8 @@ from app.db import open_schedule
 from app.ingest import import_feed
 from app.journeys import Journey, Router
 from app.raptor import Layer, Line, Lines, search
-from app.synthetic import HILLTOP, HOME, UNSERVED, WORK, write_feed
+from app.routing import find_rides, get_place
+from app.synthetic import DOCK, HARBOR, HILLTOP, HOME, PARK, UNSERVED, WORK, write_feed
 from app.timetable import mirror, without_overtaking
 
 CHICAGO = ZoneInfo("America/Chicago")
@@ -118,6 +121,43 @@ D,Finish,41.99,-87.60,0,
         assert [leg.route is None for leg in found[0].legs] == [False, True, False]
 
 
+# ---- step-free
+
+
+def test_a_bus_with_steps_is_not_a_step_free_connection(conn: sqlite3.Connection) -> None:
+    # The 23:10 train meets the 23:32 bus, which has steps. The next bus leaves at 24:01.
+    assert times(Router(conn).depart_after(WORK, HILLTOP, at("23:05"))) == [("23:10", "23:47", 2)]
+    found = Router(conn, step_free=True).depart_after(WORK, HILLTOP, at("23:05"))
+    assert times(found) == [("23:10", "00:16", 2)]
+
+
+@pytest.mark.parametrize("stop", [HARBOR, DOCK])
+def test_stops_with_steps_or_no_information_are_not_used(
+    conn: sqlite3.Connection, stop: str
+) -> None:
+    ends = (HARBOR, PARK) if stop == HARBOR else (PARK, DOCK)
+    window = (at("21:00"), at("23:00"))
+    assert Router(conn, step_free=True).depart_after(*ends, window[0]) == []
+    assert find_rides(conn, *ends, *window, step_free=True) == []
+    assert find_rides(conn, PARK, DOCK, *window)  # it exists, for those who can use steps
+
+
+def test_what_each_place_says_about_access(tmp_path: Path) -> None:
+    write_feed(tmp_path / "feed.zip")
+    with zipfile.ZipFile(tmp_path / "feed.zip") as archive:
+        stops = archive.read("stops.txt").decode()
+    # One of the two platforms at Riverside Works has only stairs.
+    stops = stops.replace("41.8801,-87.6301,0,W,", "41.8801,-87.6301,0,W,2")
+    write_feed(tmp_path / "feed.zip", {"stops.txt": stops})
+    target = tmp_path / "s.sqlite3"
+    import_feed(tmp_path / "feed.zip", "test", synthetic=True, target=target)
+    with closing(open_schedule(target)) as conn:
+        said = {p: get_place(conn, p).step_free for p in (WORK, HOME, HARBOR, DOCK)}
+        assert said == {WORK: "partly", HOME: "yes", HARBOR: "no", DOCK: "unknown"}
+        # The outbound platform is still fine, so the trip is too.
+        assert Router(conn, step_free=True).depart_after(WORK, HOME, at("22:10"))
+
+
 # ---- against brute force
 
 STOPS = 6
@@ -147,13 +187,17 @@ def networks(draw: st.DrawFn) -> dict[str, Any]:
     return {"trips": trips, "walks": walks}
 
 
-def build(network: dict[str, Any]) -> tuple[Lines, dict[int, list[tuple[int, int]]]]:
+def build(
+    network: dict[str, Any], accessible: list[bool] | None = None
+) -> tuple[Lines, dict[int, list[tuple[int, int]]]]:
     patterns: dict[Any, list[Any]] = defaultdict(list)
     for number, calls in enumerate(network["trips"]):
         key = tuple((stop, allowed) for stop, _, _, allowed in calls)
-        patterns[key].append((number, [c[1] for c in calls], [c[2] for c in calls]))
+        patterns[key, accessible is None or accessible[number]].append(
+            (number, [c[1] for c in calls], [c[2] for c in calls])
+        )
     lines = []
-    for key, trips in patterns.items():
+    for (key, step_free), trips in patterns.items():
         trips.sort(key=lambda t: (t[2][0], t[2][-1]))
         for group in without_overtaking(trips):
             chosen = [trips[i] for i in group]
@@ -162,13 +206,35 @@ def build(network: dict[str, Any]) -> tuple[Lines, dict[int, list[tuple[int, int
                     len(lines), [s for s, _ in key], [a for _, a in key], [a for _, a in key],
                     [array("i", c) for c in zip(*(t[1] for t in chosen), strict=True)],
                     [array("i", c) for c in zip(*(t[2] for t in chosen), strict=True)],
-                    [t[0] for t in chosen],
+                    [t[0] for t in chosen], step_free,
                 )
             )  # fmt: skip
     walks: dict[int, list[tuple[int, int]]] = defaultdict(list)
     for (a, b), seconds in network["walks"].items():
         walks[a].append((b, seconds))
     return index(lines), walks
+
+
+@settings(max_examples=400, deadline=None)
+@given(networks(), st.integers(0, 15), st.sets(st.integers(1, STOPS - 1), max_size=3), st.data())
+def test_step_free_search_is_a_search_without_what_has_steps(
+    network: dict[str, Any], start: int, stairs: set[int], data: st.DataObject
+) -> None:
+    accessible = [data.draw(st.booleans()) for _ in network["trips"]]
+    lines, walks = build(network, accessible)
+    allowed = {
+        "trips": [
+            [(s, a, d, ok and s not in stairs) for s, a, d, ok in calls]
+            for calls, fine in zip(network["trips"], accessible, strict=True)
+            if fine
+        ],
+        "walks": {k: v for k, v in network["walks"].items() if not stairs & set(k)},
+    }
+    expected = brute_force(allowed, start, 3)
+    for target in set(range(1, STOPS)) - stairs:
+        found = run(lines, walks, 0, target, start, stairs)
+        best = min(expected[rides].get(target, 999) for rides in (0, 1, 2, 3))
+        assert min(found.values(), default=999) == best
 
 
 def index(lines: list[Line]) -> Lines:
@@ -209,10 +275,12 @@ def brute_force(network: dict[str, Any], start: int, rides: int) -> dict[int, di
     return answers
 
 
-def run(lines: Lines, walks: Any, source: int, target: int, time: int) -> dict[int, int]:
+def run(
+    lines: Lines, walks: Any, source: int, target: int, time: int, barred: set[int] | None = None
+) -> dict[int, int]:
     found = search(
         [Layer(lines, 0)], walks, {source: time}, {target},
-        max_rides=3, change_seconds=MARGIN, latest=500,
+        max_rides=3, change_seconds=MARGIN, latest=500, barred=barred,
     )  # fmt: skip
     return {f.rides: f.arrives for f in found}
 

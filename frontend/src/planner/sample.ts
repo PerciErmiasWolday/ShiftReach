@@ -31,6 +31,7 @@ export function samplePlan(monday: string): Plan {
       home_location_id: 'home',
       buffer_minutes: 10,
       max_transfers: 2,
+      step_free: false,
       fare: null,
       max_week_minutes: null,
       min_rest_minutes: null,

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import db, timetable
 from app.main import app, load_timetables
-from app.synthetic import HILLTOP, HOME, WORK
+from app.synthetic import DOCK, HILLTOP, HOME, PARK, WORK
 
 
 @pytest.fixture
@@ -120,3 +120,14 @@ def test_timetables_are_loaded_before_the_first_question(
         assert {(timetable.feed_id(conn), s) for s in services} <= timetable._services.keys()
     monkeypatch.setattr(db, "DATA_DIR", tmp_path)
     load_timetables()  # no schedule yet is not an error
+
+
+def test_step_free_ride_home_says_what_it_does_not_know(client: TestClient) -> None:
+    usual = client.post("/api/v1/shifts/ride-home", json=BODY).json()
+    assert not any("elevator" in n for n in usual["notes"])
+    data = client.post("/api/v1/shifts/ride-home", json=BODY | {"step_free": True}).json()
+    assert data["rides"] == usual["rides"]  # this line is step-free throughout
+    assert any("elevator is out of service" in n for n in data["notes"])
+    dock = BODY | {"home_place_id": DOCK, "work_place_id": PARK, "step_free": True}
+    notes = client.post("/api/v1/shifts/ride-home", json=dock).json()["notes"]
+    assert any("Island Dock: the agency does not say" in n for n in notes)

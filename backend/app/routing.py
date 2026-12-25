@@ -22,6 +22,7 @@ class Place:
     name: str
     is_station: bool
     routes: list[dict[str, str]]
+    step_free: str = "unknown"  # yes, partly (only some platforms), no, unknown
 
 
 @dataclass(frozen=True)
@@ -55,7 +56,13 @@ class Ride:
 
 
 def _place(row: sqlite3.Row) -> Place:
-    return Place(row["place_id"], row["name"], bool(row["is_station"]), json.loads(row["routes"]))
+    return Place(
+        row["place_id"],
+        row["name"],
+        bool(row["is_station"]),
+        json.loads(row["routes"]),
+        row["step_free"],
+    )
 
 
 def get_place(conn: sqlite3.Connection, place_id: str) -> Place:
@@ -122,6 +129,8 @@ def find_rides(
     destination: str,
     window_start: datetime,
     window_end: datetime,
+    *,
+    step_free: bool = False,
 ) -> list[Ride]:
     """All direct rides departing inside the window, sorted by departure."""
     feed = conn.execute("SELECT timezone, max_departure_seconds FROM feed").fetchone()
@@ -132,7 +141,9 @@ def find_rides(
     days_back = feed["max_departure_seconds"] // 86400 + 1
     service_date = window_start.astimezone(tz).date() - timedelta(days=days_back)
     while service_date <= window_end.astimezone(tz).date():
-        rides += _rides_on(conn, origin, destination, service_date, tz, window_start, window_end)
+        rides += _rides_on(
+            conn, origin, destination, service_date, tz, window_start, window_end, step_free
+        )
         service_date += timedelta(days=1)
     rides.sort(key=lambda r: (r.departure, r.arrival))
     return rides
@@ -146,6 +157,7 @@ def _rides_on(
     tz: ZoneInfo,
     window_start: datetime,
     window_end: datetime,
+    step_free: bool,
 ) -> list[Ride]:
     services = active_services(conn, service_date)
     if not services:
@@ -162,8 +174,10 @@ def _rides_on(
             JOIN trips t ON t.trip_key = x.trip_key
             JOIN routes r ON r.route_id = t.route_id
             JOIN stops os ON os.stop_key = x.o_stop
-            JOIN stops ds ON ds.stop_key = x.d_stop""",
+            JOIN stops ds ON ds.stop_key = x.d_stop
+            WHERE NOT :step_free OR (os.step_free = 1 AND ds.step_free = 1 AND t.step_free = 1)""",
         {
+            "step_free": step_free,
             "origin": origin,
             "destination": destination,
             "start": int((window_start - day_start).total_seconds()),

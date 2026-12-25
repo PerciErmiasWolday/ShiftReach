@@ -9,7 +9,7 @@ from enum import Enum
 from typing import Literal, Protocol
 
 from app.journeys import Journey, Router
-from app.planner.models import Plan
+from app.planner.models import Plan, Way
 
 BOARDING = timedelta(minutes=2)  # be at the stop this long before the first vehicle
 
@@ -22,6 +22,7 @@ class Trip:
     arrive: datetime
     source: Literal["same_place", "your_estimate", "schedule"]
     journey: Journey | None = None
+    way: Way | None = None  # for the user's own estimates
 
     @property
     def minutes(self) -> int:
@@ -59,10 +60,13 @@ class Travel:
     """Implements TravelFinder. Without a schedule (`conn` is None), only estimates are used."""
 
     def __init__(self, plan: Plan, conn: sqlite3.Connection | None) -> None:
-        self.known = {(t.from_id, t.to_id): t.minutes for t in plan.travel_times}
+        self.known = {(t.from_id, t.to_id): t for t in plan.travel_times}
         self.places = {p.id: p for p in plan.locations}
         self.transfers = plan.settings.max_transfers
-        self.router = None if conn is None else Router(conn, self.transfers)
+        self.step_free = plan.settings.step_free
+        self.router = (
+            None if conn is None else Router(conn, self.transfers, step_free=self.step_free)
+        )
         if conn is not None:
             row = conn.execute("SELECT valid_from, valid_until FROM feed").fetchone()
             stops = [p.place_id for p in plan.locations if p.place_id]
@@ -84,17 +88,18 @@ class Travel:
     def _find(
         self, origin: str, destination: str, when: datetime, *, arriving: bool
     ) -> Trip | NoTrip:
-        def fixed(minutes: int, source: Literal["same_place", "your_estimate"]) -> Trip:
+        def fixed(
+            minutes: int, source: Literal["same_place", "your_estimate"], way: Way | None = None
+        ) -> Trip:
             span = timedelta(minutes=minutes)
-            return (
-                Trip(when - span, when, source) if arriving else Trip(when, when + span, source)
-            )  # fmt: skip
+            leave, arrive = (when - span, when) if arriving else (when, when + span)
+            return Trip(leave, arrive, source, way=way)
 
         if origin == destination:
             return fixed(0, "same_place")
         own = self.known.get((origin, destination), self.known.get((destination, origin)))
         if own is not None:
-            return fixed(own, "your_estimate")
+            return fixed(own.minutes, "your_estimate", own.way)
 
         a, b = self.places[origin], self.places[destination]
         if self.router is None or not a.place_id or not b.place_id:
@@ -102,7 +107,7 @@ class Travel:
         if not {a.place_id, b.place_id} <= self.served:
             return NoTrip.UNKNOWN  # a newer schedule dropped or renamed this stop
         if a.place_id == b.place_id:
-            return fixed(a.walk_minutes + b.walk_minutes, "your_estimate")
+            return fixed(a.walk_minutes + b.walk_minutes, "your_estimate", "walk")
         if not self.covered[0] <= when.astimezone(self.router.tz).date() <= self.covered[1]:
             return NoTrip.OUTSIDE_DATES
 
@@ -111,7 +116,7 @@ class Travel:
         at_stop = when - walk_after if arriving else when + walk_there
         router, start, end = self.router, a.place_id, b.place_id
         journey = _remember(
-            (router.feed, start, end, at_stop, self.transfers, arriving),
+            (router.feed, start, end, at_stop, self.transfers, self.step_free, arriving),
             lambda: router.best(start, end, at_stop, arriving=arriving),
         )
         if journey is None:

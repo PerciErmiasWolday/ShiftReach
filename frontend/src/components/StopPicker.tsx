@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { searchStops, type Place } from '../api'
+import { usePlanner } from '../planner/store'
 
 interface StopPickerProps {
   label: string
@@ -20,9 +21,18 @@ const describe = (place: Place) => {
   return parts.join(' · ')
 }
 
+const ACCESS: Record<Place['step_free'], string> = {
+  yes: '',
+  partly: 'Only some platforms are step-free.',
+  no: 'No step-free access.',
+  unknown: 'Step-free access not known.',
+}
+
 /** Autocomplete over official stops, following the ARIA combobox pattern. */
 export function StopPicker({ label, value, onChange, error }: StopPickerProps) {
   const id = useId()
+  const stepFree = usePlanner().plan.settings.step_free
+  const access = (place: Place) => (stepFree ? ACCESS[place.step_free] : '')
   const [text, setText] = useState(value?.name ?? '')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -97,7 +107,9 @@ export function StopPicker({ label, value, onChange, error }: StopPickerProps) {
         ) : empty ? (
           'No stop matches. Try a cross street, like “Halsted 63rd”.'
         ) : value ? (
-          describe(value)
+          <>
+            {describe(value)} <strong>{access(value)}</strong>
+          </>
         ) : null}
       </p>
       <ul
@@ -122,6 +134,7 @@ export function StopPicker({ label, value, onChange, error }: StopPickerProps) {
           >
             <span className="block font-semibold">{place.name}</span>
             <span className="block text-sm">{describe(place)}</span>
+            {access(place) && <span className="block text-sm font-semibold">{access(place)}</span>}
           </li>
         ))}
       </ul>

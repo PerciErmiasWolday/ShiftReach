@@ -32,6 +32,7 @@ export function TripPage() {
         time,
         arrive_by: arriveBy,
         max_transfers: plan.settings.max_transfers,
+        step_free: plan.settings.step_free,
       })
   }
 
@@ -87,8 +88,9 @@ export function TripPage() {
         )}
         {search.data?.journeys.length === 0 && (
           <p className="text-lg">
-            No scheduled trip found around that time with your limit on changes. You can raise the
-            limit in Settings.
+            {plan.settings.step_free
+              ? 'No step-free trip found around that time with your limit on changes. Another stop nearby may be step-free.'
+              : 'No scheduled trip found around that time with your limit on changes. You can raise the limit in Settings.'}
           </p>
         )}
         <ul className="grid items-start gap-6 lg:grid-cols-2">
@@ -100,6 +102,8 @@ export function TripPage() {
           <p className="mt-6 max-w-2xl text-soft">
             From the published schedule, stop to stop. Your walks to the first stop and from the
             last one are not included. Rides can run late or be cancelled.
+            {plan.settings.step_free &&
+              ' These use only stops and vehicles marked step-free. An elevator may still be out of service, so check with CTA before you leave.'}
           </p>
         )}
       </section>

@@ -21,12 +21,7 @@ export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
         <ConflictRow key={c.id} conflict={c} tag="Clash" tagClass="bg-signal text-white" />
       ))}
       {tight.map((c) => (
-        <ConflictRow
-          key={c.id}
-          conflict={c}
-          tag={c.type === 'SHORT_REST' ? 'Rest' : 'Tight'}
-          tagClass="bg-lamp"
-        />
+        <ConflictRow key={c.id} conflict={c} tag={WARNINGS[c.type] ?? 'Tight'} tagClass="bg-lamp" />
       ))}
       {[...unknown].map(([pair, c]) => (
         <TravelQuestion key={pair} conflict={c} />
@@ -35,6 +30,10 @@ export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
   )
 }
 
+const WARNINGS: Partial<Record<Conflict['type'], string>> = {
+  SHORT_REST: 'Rest',
+  VEHICLE_ELSEWHERE: 'Vehicle',
+}
 const ROW = 'grid gap-x-4 gap-y-1 bg-sky-pale px-4 py-3 sm:grid-cols-[4.5rem_1fr]'
 
 function ConflictRow({

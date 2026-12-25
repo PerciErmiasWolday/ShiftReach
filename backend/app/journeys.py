@@ -44,19 +44,25 @@ RawLeg = tuple[int | None, int, int, int, int]
 class Router:
     """Answers for one open schedule. Cheap to create: timetables are cached between requests."""
 
-    def __init__(self, conn: sqlite3.Connection, max_transfers: int = 2) -> None:
+    def __init__(
+        self, conn: sqlite3.Connection, max_transfers: int = 2, *, step_free: bool = False
+    ) -> None:
         self.conn = conn
         self.max_rides = max_transfers + 1
         self.feed = feed_id(conn)
         row = conn.execute("SELECT timezone FROM feed").fetchone()
         self.tz = ZoneInfo(row["timezone"])
         self.walks, self.walks_back = walking_changes(conn, self.feed)
+        # Stops the agency says nothing about are left out too: a guess could strand someone.
+        self.barred = (
+            {r[0] for r in conn.execute("SELECT stop_key FROM stops WHERE step_free IS NOT 1")}
+            if step_free
+            else None
+        )
 
     def _stops(self, place_id: str) -> set[int]:
-        return {
-            r[0]
-            for r in self.conn.execute("SELECT stop_key FROM stops WHERE place_id = ?", (place_id,))
-        }
+        found = self.conn.execute("SELECT stop_key FROM stops WHERE place_id = ?", (place_id,))
+        return {r[0] for r in found} - (self.barred or set())
 
     def _layers(self, begin: int, end: int, *, backwards: bool) -> list[Layer]:
         """The service days with a vehicle running at some point between two instants.
@@ -91,6 +97,7 @@ class Router:
                 max_rides=self.max_rides,
                 change_seconds=CHANGE_SECONDS,
                 latest=-time + span,
+                barred=self.barred,
             )
             return [[_flip(leg) for leg in _legs(f)] for f in found]
         found = search(
@@ -101,6 +108,7 @@ class Router:
             max_rides=self.max_rides,
             change_seconds=CHANGE_SECONDS,
             latest=time + span,
+            barred=self.barred,
         )
         return [_legs(f)[::-1] for f in found]
 

@@ -213,6 +213,28 @@ journeys, not the number of minutes.
 **Exercise.** Prefer the journey with fewer changes when it arrives at most 5 minutes later. Hint:
 `search` already returns one answer per number of rides.
 
+## 15a. Step-free trips: `barred`
+
+**Naive approach.** Find the usual trips, then throw away those with stairs. That can throw away every
+answer, although a slower step-free trip exists.
+
+**What we do.** Restrict the search itself. RAPTOR uses a stop only if it arrives earlier than the best
+time so far. So give every stop with stairs a best time of "before everything". Nothing can beat it,
+and the inner loops stay as they were.
+
+**How it is tested.** Take a random network and remove the inaccessible trips and stops. Brute force on what
+is left must agree with the restricted search on the whole network.
+
+**Exercise.** Add "avoid this station". You need no new code in `search`.
+
+## 15b. Where is the car: `check_vehicles`
+
+Sort the week's trips by time and remember one thing: where the car is. Each trip by car must start there,
+and moves it. O(n log n) for the sort, then one pass. It is a *state machine* with one variable.
+
+**Edge case.** You gave a time but not how you went. You may have taken the car, so its place becomes
+"unknown" and nothing is reported until the next trip by car.
+
 # Importing a calendar
 
 ## 15. Who changed it: `compare`, `_follow`
@@ -368,4 +390,5 @@ Delete the body, keep the tests, and make them pass again. Easiest first:
 15. `hourly_after_travel` and `pay_period_of`: a few lines each, and easy to get subtly wrong
 16. `reconcile`: a dictionary with a composite key
 17. `_undominated`: sort, then keep whatever nothing beats
-18. `Optimizer.best`: first without travel, rest or limits, then add one rule at a time
+18. `check_vehicles`: one pass, one variable
+19. `Optimizer.best`: first without travel, rest or limits, then add one rule at a time

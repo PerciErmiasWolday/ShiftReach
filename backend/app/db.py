@@ -17,7 +17,7 @@ DATA_DIR = Path(os.environ.get("SHIFTREACH_DATA_DIR", Path(__file__).parents[2] 
 
 
 # Raise this when SCHEMA changes, so that an older file asks to be re-imported.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def active_db_path() -> Path:
@@ -51,6 +51,7 @@ CREATE TABLE places (
     latitude REAL NOT NULL,
     longitude REAL NOT NULL,
     routes TEXT NOT NULL DEFAULT '[]',
+    step_free TEXT NOT NULL DEFAULT 'unknown', -- yes, partly, no or unknown
     search_text TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE stops (
@@ -59,7 +60,8 @@ CREATE TABLE stops (
     stop_name TEXT NOT NULL,
     latitude REAL NOT NULL,
     longitude REAL NOT NULL,
-    place_id TEXT NOT NULL REFERENCES places(place_id)
+    place_id TEXT NOT NULL REFERENCES places(place_id),
+    step_free INTEGER -- 1 yes, 0 no, NULL when the agency does not say
 );
 CREATE TABLE routes (
     route_id TEXT PRIMARY KEY,
@@ -87,7 +89,8 @@ CREATE TABLE trips (
     trip_id TEXT NOT NULL UNIQUE,
     route_id TEXT NOT NULL REFERENCES routes(route_id),
     service_id TEXT NOT NULL,
-    headsign TEXT NOT NULL
+    headsign TEXT NOT NULL,
+    step_free INTEGER -- the vehicle: 1 yes, 0 no, NULL when the agency does not say
 );
 -- Clustered on (trip, sequence): "what comes later on this trip?" is one contiguous read.
 CREATE TABLE stop_times (

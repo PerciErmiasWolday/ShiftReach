@@ -524,3 +524,56 @@ def test_pay_still_works_when_no_schedule_is_loaded(
     result = works_then_hilltop("22:13", "23:15")
     assert types(result) == ["UNKNOWN_TRAVEL"]
     assert result["earnings"]["confirmed"]["minutes"] > 0
+
+
+# ---- cars and bikes stay where they were left
+
+
+def by(way: str | None, *pairs: tuple[str, str]) -> dict[str, Any]:
+    return {
+        "locations": PLACES,
+        "settings": {"home_location_id": "home"},
+        "travel_times": [
+            {"from_id": a, "to_id": b, "minutes": 10, "way": w}
+            for a, b, w in [("home", "gym", way), ("gym", "library", "car"),
+                            ("home", "library", "car"), *((a, b, way) for a, b in pairs)]
+        ],
+    }  # fmt: skip
+
+
+TWO_STOPS = [
+    shift("a", 0, "09:00", "11:00", location_id="gym"),
+    shift("b", 0, "13:00", "15:00", location_id="library"),
+]
+
+
+@pytest.mark.parametrize(
+    ("way", "warned"),
+    [("car", False), ("bike", True), ("walk", True), ("shared_ride", True), (None, False)],
+)
+def test_you_cannot_drive_a_car_you_left_at_home(way: str | None, warned: bool) -> None:
+    result = analyze(TWO_STOPS, **by(way))
+    found = [c for c in result["conflicts"] if c["type"] == "VEHICLE_ELSEWHERE"]
+    # Not saying how you got to the gym is not a mistake: you may well have driven.
+    assert bool(found) is warned
+    if warned:
+        assert found[0]["severity"] == "warning"
+        assert "from Gym to Library, but your car is at Home" in found[0]["summary"]
+
+
+def test_a_car_left_at_work_is_missed_the_next_day() -> None:
+    plan = by("car")
+    plan["travel_times"] = [
+        {"from_id": "home", "to_id": "gym", "minutes": 10, "way": "car"},
+        {"from_id": "gym", "to_id": "library", "minutes": 10, "way": "shared_ride"},
+        {"from_id": "library", "to_id": "home", "minutes": 10, "way": "shared_ride"},
+    ]
+    result = analyze([*TWO_STOPS, shift("a", 1, "09:00", "11:00", location_id="gym")], **plan)
+    (found,) = [c for c in result["conflicts"] if c["type"] == "VEHICLE_ELSEWHERE"]
+    assert "from Home to Gym, but your car is at Gym" in found["summary"]
+
+
+def test_an_optional_shift_does_not_move_the_car() -> None:
+    first, second = TWO_STOPS
+    result = analyze([first | {"status": "optional"}, second], **by("walk"))
+    assert "VEHICLE_ELSEWHERE" not in types(result)

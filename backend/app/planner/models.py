@@ -56,6 +56,9 @@ class Location(BaseModel):
     walk_minutes: int = Field(5, ge=0, le=60)
 
 
+Way = Literal["walk", "bike", "car", "shared_ride"]
+
+
 class TravelTime(BaseModel):
     """The user's own estimate, used instead of the transit schedule.
 
@@ -65,6 +68,7 @@ class TravelTime(BaseModel):
     from_id: Id
     to_id: Id
     minutes: int = Field(ge=0, le=600)
+    way: Way | None = None  # how; None when the user has not said
     cost: Money | None = None  # of one trip, such as a shared ride; None means free
 
 
@@ -199,6 +203,7 @@ class Settings(BaseModel):
     # Being less early than this is worth a warning.
     buffer_minutes: Minutes = 10
     max_transfers: int = Field(2, ge=0, le=3)
+    step_free: bool = False  # only stops and vehicles the agency marks as wheelchair accessible
     fare: Money | None = None  # what one bus or train trip costs the user
     max_week_minutes: int | None = Field(None, ge=0, le=10_080)
     min_rest_minutes: int | None = Field(None, ge=0, le=1440)  # between shifts on different days

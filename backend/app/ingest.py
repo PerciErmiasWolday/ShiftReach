@@ -223,6 +223,9 @@ def _load_calendars(conn: sqlite3.Connection, archive: zipfile.ZipFile) -> set[s
     }
 
 
+STEP_FREE = {"1": 1, "2": 0}  # GTFS also has 0 and blank, both meaning "no information"
+
+
 def _load_stops(conn: sqlite3.Connection, archive: zipfile.ZipFile) -> dict[str, int]:
     # location_type 0 (or blank) is a place you can board; 1 is a station that contains them.
     boardable: list[dict[str, str]] = []
@@ -265,14 +268,17 @@ def _load_stops(conn: sqlite3.Connection, archive: zipfile.ZipFile) -> dict[str,
                 place_id = f"stop:{row['stop_id']}"
                 places[place_id] = (place_id, row["stop_name"], 0, lat, lon)
                 clusters[corner].append(place_id)
-        stop_rows.append((key, row["stop_id"], row["stop_name"], lat, lon, place_id))
+        access = STEP_FREE.get(row.get("wheelchair_boarding") or "0")
+        if access is None and parent:  # a platform that says nothing is like its station
+            access = STEP_FREE.get(stations[parent].get("wheelchair_boarding") or "0")
+        stop_rows.append((key, row["stop_id"], row["stop_name"], lat, lon, place_id, access))
 
     conn.executemany(
         "INSERT INTO places (place_id, name, is_station, latitude, longitude) "
         "VALUES (?, ?, ?, ?, ?)",
         places.values(),
     )
-    conn.executemany("INSERT INTO stops VALUES (?, ?, ?, ?, ?, ?)", stop_rows)
+    conn.executemany("INSERT INTO stops VALUES (?, ?, ?, ?, ?, ?, ?)", stop_rows)
     return {row[1]: row[0] for row in stop_rows}
 
 
@@ -291,14 +297,21 @@ def _load_trips(
 ) -> dict[str, int]:
     keys: dict[str, int] = {}
 
-    def rows() -> Iterator[tuple[int, str, str, str, str]]:
+    def rows() -> Iterator[tuple[int, str, str, str, str, int | None]]:
         for key, r in enumerate(_rows(archive, "trips.txt"), start=1):
             if r["service_id"] not in services:
                 raise FeedError(f"Trip {r['trip_id']} uses unknown service {r['service_id']}.")
             keys[r["trip_id"]] = key
-            yield key, r["trip_id"], r["route_id"], r["service_id"], r.get("trip_headsign") or ""
+            yield (
+                key,
+                r["trip_id"],
+                r["route_id"],
+                r["service_id"],
+                r.get("trip_headsign") or "",
+                STEP_FREE.get(r.get("wheelchair_accessible") or "0"),
+            )
 
-    conn.executemany("INSERT INTO trips VALUES (?, ?, ?, ?, ?)", rows())
+    conn.executemany("INSERT INTO trips VALUES (?, ?, ?, ?, ?, ?)", rows())
     return keys
 
 
@@ -443,6 +456,14 @@ def _describe_places(conn: sqlite3.Connection) -> None:
         labels = [r["label"] for r in json.loads(routes)] if is_station else []
         updates.append((search_words(" ".join([name, *labels])), place_id))
     conn.executemany("UPDATE places SET search_text = ? WHERE place_id = ?", updates)
+    conn.execute(
+        """UPDATE places SET step_free = (
+               SELECT CASE WHEN min(coalesce(step_free, -1)) = 1 THEN 'yes'
+                           WHEN max(step_free) = 1 THEN 'partly'
+                           WHEN min(coalesce(step_free, -1)) = 0 THEN 'no'
+                           ELSE 'unknown' END
+               FROM stops WHERE stops.place_id = places.place_id)"""
+    )
 
 
 def download(url: str, destination: Path) -> None:

@@ -23,6 +23,8 @@ export interface Place {
   name: string
   is_station: boolean
   routes: RouteBadge[]
+  /** 'partly': only some platforms. 'unknown': the agency does not say. */
+  step_free: 'yes' | 'partly' | 'no' | 'unknown'
 }
 
 export interface Feed {
@@ -48,6 +50,7 @@ export interface RideHomeRequest {
   max_wait_minutes: number
   max_commute_minutes: number
   max_transfers: number
+  step_free: boolean
 }
 
 /** One ride, or a walk between stops when `route` is null. */
@@ -160,6 +163,7 @@ export interface JourneyQuestion {
   time: string
   arrive_by: boolean
   max_transfers: number
+  step_free: boolean
 }
 export const searchJourneys = (question: JourneyQuestion) =>
   request<{ origin: Place; destination: Place; journeys: JourneyOption[] }>('/journeys/search', {

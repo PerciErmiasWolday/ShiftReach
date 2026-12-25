@@ -80,6 +80,17 @@ class Evening:
         )
 
 
+NOT_STEP_FREE = {
+    "no": "the agency says there is no step-free access.",
+    "unknown": "the agency does not say whether it is step-free, so it was not used.",
+    "partly": "only some of its platforms are step-free. Only those were used.",
+}
+ELEVATORS = (
+    "Only trips marked step-free were used. The schedule does not know when an elevator is out of "
+    "service, so check with the agency before you leave."
+)
+
+
 @dataclass(frozen=True)
 class Scenario:
     delay_minutes: int
@@ -124,6 +135,8 @@ def analyze(
     shift_end_time: time,
     limits: Limits,
     max_transfers: int = 0,
+    *,
+    step_free: bool = False,
 ) -> Analysis:
     """With `max_transfers`, journeys with changes fill in whenever direct rides leave a gap."""
     if origin_id == destination_id:
@@ -153,11 +166,18 @@ def analyze(
         return result("OUTSIDE_DATA_COVERAGE")
 
     first, last = evening.reaches_stop(0), evening.reaches_stop(MAX_DELAY)
-    rides = find_rides(conn, origin_id, destination_id, first - LOOK_AROUND, last + LOOK_AROUND)
+    rides = find_rides(
+        conn, origin_id, destination_id, first - LOOK_AROUND, last + LOOK_AROUND,
+        step_free=step_free,
+    )  # fmt: skip
     scenarios = [_scenario(evening, rides, delay) for delay in range(MAX_DELAY + 1)]
     notes = []
+    if step_free:
+        notes = [f"{p.name}: {NOT_STEP_FREE[p.step_free]}" for p in (origin, destination)
+                 if p.step_free in NOT_STEP_FREE]  # fmt: skip
+        notes.append(ELEVATORS)
     if max_transfers and any(s.best is None for s in scenarios):
-        journeys = Router(conn, max_transfers).every_journey(
+        journeys = Router(conn, max_transfers, step_free=step_free).every_journey(
             origin_id, destination_id, first, last, LOOK_AROUND
         )
         if any(j.rides == 0 for j in journeys):

@@ -9,6 +9,7 @@ import type {
   Employer,
   ImportPreview,
   Plan,
+  TravelTime,
   Rule,
 } from './types'
 
@@ -100,17 +101,18 @@ export const setTravel = (
   a: string,
   b: string,
   minutes: number | null,
-  cost: string | null = tripBetween(plan, a, b)?.cost ?? null,
+  details: Pick<TravelTime, 'cost' | 'way'> = {},
 ): Plan => {
-  const others = plan.travel_times.filter(
-    (t) => !((t.from_id === a && t.to_id === b) || (t.from_id === b && t.to_id === a)),
-  )
+  const old = tripBetween(plan, a, b)
+  const { cost, way } = { cost: old?.cost, way: old?.way, ...details }
   return {
     ...plan,
-    travel_times:
-      minutes === null
-        ? others
-        : [...others, { from_id: a, to_id: b, minutes, ...(cost ? { cost } : {}) }],
+    travel_times: [
+      ...plan.travel_times.filter((t) => t !== old),
+      ...(minutes === null
+        ? []
+        : [{ from_id: a, to_id: b, minutes, ...(cost && { cost }), ...(way && { way }) }]),
+    ],
   }
 }
 

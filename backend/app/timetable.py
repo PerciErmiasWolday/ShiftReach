@@ -45,6 +45,7 @@ def mirror(line: Line) -> Line:
         arrivals=[array("i", [-t for t in reversed(c)]) for c in reversed(line.departures)],
         departures=[array("i", [-t for t in reversed(c)]) for c in reversed(line.arrivals)],
         trips=line.trips[::-1],
+        step_free=line.step_free,
     )
 
 
@@ -78,20 +79,24 @@ def without_overtaking(
 
 
 def _load(conn: sqlite3.Connection, service: str) -> ServiceTimetable:
-    by_pattern: dict[int, list[tuple[int, array[int], array[int]]]] = defaultdict(list)
-    for pattern, trip, arrivals, departures in conn.execute(
-        """SELECT p.pattern_key, p.trip_key, p.arrivals, p.departures
+    # Trips a wheelchair can use are kept apart, so that a whole line either qualifies or does not.
+    by_pattern: dict[tuple[int, bool], list[tuple[int, array[int], array[int]]]] = defaultdict(list)
+    for pattern, step_free, trip, arrivals, departures in conn.execute(
+        """SELECT p.pattern_key, t.step_free = 1, p.trip_key, p.arrivals, p.departures
            FROM trips t JOIN packed_trips p ON p.trip_key = t.trip_key
            WHERE t.service_id = ?""",
         (service,),
     ):
-        by_pattern[pattern].append((trip, _ints(arrivals), _ints(departures)))
+        by_pattern[pattern, bool(step_free)].append((trip, _ints(arrivals), _ints(departures)))
     lines = []
     last = 0
-    for key, stops, board, alight in conn.execute(
-        "SELECT pattern_key, stops, can_board, can_alight FROM patterns"
-    ):
-        trips = sorted(by_pattern.get(key, ()), key=lambda t: (t[2][0], t[2][-1]))
+    patterns = {
+        r[0]: r[1:]
+        for r in conn.execute("SELECT pattern_key, stops, can_board, can_alight FROM patterns")
+    }
+    for (key, step_free), unsorted in sorted(by_pattern.items()):
+        stops, board, alight = patterns[key]
+        trips = sorted(unsorted, key=lambda t: (t[2][0], t[2][-1]))
         for group in without_overtaking(trips):
             chosen = [trips[i] for i in group]
             lines.append(
@@ -103,6 +108,7 @@ def _load(conn: sqlite3.Connection, service: str) -> ServiceTimetable:
                     arrivals=[array("i", c) for c in zip(*(t[1] for t in chosen), strict=True)],
                     departures=[array("i", c) for c in zip(*(t[2] for t in chosen), strict=True)],
                     trips=[t[0] for t in chosen],
+                    step_free=step_free,
                 )
             )
             last = max(last, lines[-1].arrivals[-1][-1])

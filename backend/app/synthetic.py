@@ -8,6 +8,8 @@ Saturday trains: 22:00, 23:00.  Sunday trains: 21:00.
 Route 30 bus, Loop Plaza -> Hilltop (+15 min): leaves 22:55, 23:32, 24:01.
     From Riverside Works you change at Loop Plaza. The 22:30 train gives 5 minutes to change, the
     23:10 train exactly the 2 minutes required, and the 23:40 train one minute too few.
+Step-free access: everywhere except Harbor Gate. Island Dock does not say. The bus that leaves for
+    Hilltop at 23:32 is an old one with steps.
 Friday 1 January 2027 is a holiday: weekday service is removed, Sunday service added.
 """
 
@@ -24,22 +26,22 @@ _FILES = {
     "agency.txt": """agency_id,agency_name,agency_url,agency_timezone
 D,Synthetic Demo Transit,https://example.com,America/Chicago
 """,
-    "stops.txt": """stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station
-W,Riverside Works,41.8800,-87.6300,1,
-0101,Riverside Works (outbound),41.8800,-87.6300,0,W
-0102,Riverside Works (inbound),41.8801,-87.6301,0,W
-H,Maple Terrace,41.9500,-87.6500,1,
-0201,Maple Terrace (outbound),41.9500,-87.6500,0,H
-0202,Maple Terrace (inbound),41.9501,-87.6501,0,H
-0301,Main & 1st,41.9000,-87.6400,0,
-0401,Oak & 5th,41.9100,-87.6400,0,
-0402,5th & Oak,41.9101,-87.6401,0,
-0501,Loop Plaza,41.9200,-87.6400,0,
-0601,Harbor Gate,41.9300,-87.6000,0,
-0701,Express Park,41.9400,-87.6100,0,
-0801,Island Dock,41.9600,-87.6200,0,
-0901,Quiet Corner,41.9900,-87.7000,0,
-0951,Hilltop,41.9700,-87.6700,0,
+    "stops.txt": """stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station,wheelchair_boarding
+W,Riverside Works,41.8800,-87.6300,1,,1
+0101,Riverside Works (outbound),41.8800,-87.6300,0,W,
+0102,Riverside Works (inbound),41.8801,-87.6301,0,W,
+H,Maple Terrace,41.9500,-87.6500,1,,1
+0201,Maple Terrace (outbound),41.9500,-87.6500,0,H,
+0202,Maple Terrace (inbound),41.9501,-87.6501,0,H,
+0301,Main & 1st,41.9000,-87.6400,0,,1
+0401,Oak & 5th,41.9100,-87.6400,0,,1
+0402,5th & Oak,41.9101,-87.6401,0,,1
+0501,Loop Plaza,41.9200,-87.6400,0,,1
+0601,Harbor Gate,41.9300,-87.6000,0,,2
+0701,Express Park,41.9400,-87.6100,0,,1
+0801,Island Dock,41.9600,-87.6200,0,,
+0901,Quiet Corner,41.9900,-87.7000,0,,1
+0951,Hilltop,41.9700,-87.6700,0,,1
 """,
     "routes.txt": """route_id,route_short_name,route_long_name,route_type,route_color,route_text_color
 R1,,Demo Line,1,2e5b47,ffffff
@@ -73,13 +75,13 @@ def _plus(clock: str, minutes: int) -> str:
 
 def write_feed(path: Path, overrides: dict[str, str | None] | None = None) -> None:
     """Write the feed. `overrides` replaces a file's text, or drops the file when None."""
-    trips = ["route_id,service_id,trip_id,trip_headsign"]
+    trips = ["route_id,service_id,trip_id,trip_headsign,wheelchair_accessible"]
     times = ["trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type"]
 
     def trip(
         route: str, service: str, trip_id: str, calls: list[tuple[str, str, int, int]]
     ) -> None:
-        trips.append(f"{route},{service},{trip_id},Demo")
+        trips.append(f"{route},{service},{trip_id},Demo,{2 if 'hill-23:32' in trip_id else 1}")
         for i, (stop, clock, pickup, drop) in enumerate(calls, start=1):
             times.append(f"{trip_id},{clock},{clock},{stop},{i * 10},{pickup},{drop}")
 

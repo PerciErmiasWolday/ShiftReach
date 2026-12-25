@@ -50,6 +50,9 @@ export function applyWhatIf(plan: Plan, change: WhatIf): Plan {
         ),
       }
     case 'trip':
-      return setTravel(plan, change.from, change.to, change.minutes, change.cost)
+      return setTravel(plan, change.from, change.to, change.minutes, {
+        cost: change.cost,
+        way: null,
+      })
   }
 }

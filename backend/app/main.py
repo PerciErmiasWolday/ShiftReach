@@ -117,6 +117,7 @@ class PlaceOut(BaseModel):
     name: str
     is_station: bool
     routes: list[RouteOut]
+    step_free: Literal["yes", "partly", "no", "unknown"]
 
 
 class FeedOut(BaseModel):
@@ -147,6 +148,7 @@ class RideHomeIn(BaseModel):
     max_wait_minutes: int = Field(45, ge=1, le=180)
     max_commute_minutes: int = Field(90, ge=5, le=300)
     max_transfers: int = Field(0, ge=0, le=3)
+    step_free: bool = False
 
 
 class RideOut(BaseModel):
@@ -253,6 +255,7 @@ class JourneySearchIn(BaseModel):
     time: time
     arrive_by: bool = False  # otherwise the time is when to leave
     max_transfers: int = Field(2, ge=0, le=3)
+    step_free: bool = False
 
 
 class JourneyOut(BaseModel):
@@ -283,7 +286,7 @@ def journey_search(conn: Schedule, body: JourneySearchIn) -> JourneySearchOut:
         when = local_instant(body.date, body.time.replace(tzinfo=None), ZoneInfo(feed.timezone))
     except ValueError as error:
         raise AppError("INVALID_TIME", str(error)) from error
-    router = Router(conn, body.max_transfers)
+    router = Router(conn, body.max_transfers, step_free=body.step_free)
     search = router.arrive_by if body.arrive_by else router.depart_after
     return JourneySearchOut(
         origin=place_out(origin),
@@ -317,6 +320,7 @@ def ride_home(conn: Schedule, body: RideHomeIn) -> RideHomeOut:
             max_commute_minutes=body.max_commute_minutes,
         ),
         body.max_transfers,
+        step_free=body.step_free,
     )
     return shape(analysis, feed_out(conn))
 

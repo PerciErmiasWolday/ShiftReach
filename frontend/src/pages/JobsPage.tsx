@@ -9,7 +9,7 @@ import { JOB_COLORS } from '../planner/display'
 import { newJob } from '../planner/drafts'
 import { deleteLocation, setTravel, travelBetween, tripBetween } from '../planner/edit'
 import { newPlace, update, usePlanner } from '../planner/store'
-import type { Employer, Location, Role } from '../planner/types'
+import type { Employer, Location, Role, Way } from '../planner/types'
 
 function ratesText(role: Role) {
   if (!role.rates.length) return 'No pay rate yet'
@@ -145,7 +145,8 @@ function Places() {
           <div>
             <h3 className="font-semibold">Your own travel times</h3>
             <p className="text-sm text-soft">
-              Door to door, both ways. Leave empty to use the schedule.
+              Door to door, both ways. Leave empty to use the schedule. If you say how you go,
+              ShiftRun warns you when your car or bike would be somewhere else.
             </p>
             <ul>
               {pairs.map(([a, b]) => (
@@ -162,6 +163,25 @@ function Places() {
                       onChange={(minutes) => update((p) => setTravel(p, a.id, b.id, minutes))}
                     />
                     {tripBetween(plan, a.id, b.id) && (
+                      <select
+                        className="field w-auto"
+                        aria-label={`How you go from ${a.name} to ${b.name}`}
+                        value={tripBetween(plan, a.id, b.id)?.way ?? ''}
+                        onChange={(event) => {
+                          const way = (event.target.value || null) as Way | null
+                          update((p) =>
+                            setTravel(p, a.id, b.id, travelBetween(p, a.id, b.id) ?? null, { way }),
+                          )
+                        }}
+                      >
+                        <option value="">How you go</option>
+                        <option value="walk">On foot</option>
+                        <option value="bike">Bike</option>
+                        <option value="car">Car</option>
+                        <option value="shared_ride">Shared ride</option>
+                      </select>
+                    )}
+                    {tripBetween(plan, a.id, b.id) && (
                       <MoneyInput
                         unit="a trip"
                         label={`Cost from ${a.name} to ${b.name}`}
@@ -169,13 +189,9 @@ function Places() {
                         onChange={(cost) =>
                           (cost === '' || /^\d{1,3}(\.\d{0,2})?$/.test(cost)) &&
                           update((p) =>
-                            setTravel(
-                              p,
-                              a.id,
-                              b.id,
-                              travelBetween(p, a.id, b.id) ?? null,
-                              cost || null,
-                            ),
+                            setTravel(p, a.id, b.id, travelBetween(p, a.id, b.id) ?? null, {
+                              cost: cost || null,
+                            }),
                           )
                         }
                       />
@@ -199,7 +215,13 @@ function PlaceRow({ place }: { place: Location }) {
       locations: p.locations.map((l) => (l.id === place.id ? { ...l, ...next } : l)),
     }))
   const stop = place.place_id
-    ? { place_id: place.place_id, name: place.stop_name ?? '', is_station: false, routes: [] }
+    ? {
+        place_id: place.place_id,
+        name: place.stop_name ?? '',
+        is_station: false,
+        routes: [],
+        step_free: 'yes' as const,
+      }
     : null
   return (
     <li className="border-b border-rule">

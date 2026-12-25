@@ -33,7 +33,7 @@ test('taking or dropping one date leaves the rest of the series alone', () => {
 })
 
 test('changing the minutes of a trip keeps its cost', () => {
-  const priced = setTravel(emptyPlan, 'a', 'b', 20, '5.50')
+  const priced = setTravel(emptyPlan, 'a', 'b', 20, { cost: '5.50' })
   expect(tripBetween(setTravel(priced, 'b', 'a', 25), 'a', 'b')).toMatchObject({
     minutes: 25,
     cost: '5.50',
@@ -47,4 +47,17 @@ test('signs and clocks', () => {
     'no change',
   ])
   expect(addMinutes('23:50:00', 20)).toBe('00:10')
+})
+
+test('how you go survives a new time, and a new way keeps the price', () => {
+  const driven = setTravel(emptyPlan, 'a', 'b', 20, { way: 'car', cost: '3' })
+  expect(tripBetween(setTravel(driven, 'a', 'b', 25), 'b', 'a')).toMatchObject({
+    minutes: 25,
+    way: 'car',
+    cost: '3',
+  })
+  const shared = setTravel(driven, 'b', 'a', 20, { way: 'shared_ride' })
+  expect(shared.travel_times).toEqual([
+    { from_id: 'b', to_id: 'a', minutes: 20, way: 'shared_ride', cost: '3' },
+  ])
 })

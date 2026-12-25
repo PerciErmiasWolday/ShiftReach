@@ -46,4 +46,5 @@ too small.
 - No one has used it with a screen reader yet. Automated scans find only some problems. VoiceOver on
   the schedule grid is the first thing to try.
 - Only Chrome was tested, not Safari or Firefox.
-- Journeys cannot be limited to step-free ones.
+- Step-free trips follow CTA's markings, not live elevator status, and walks between stops are not
+  checked for kerbs or slopes.

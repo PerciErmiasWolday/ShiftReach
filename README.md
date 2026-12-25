@@ -23,7 +23,9 @@ rides home against the official Chicago Transit Authority schedule.
 - **Import**: bring shifts and classes in from an `.ics` file, or from Google Calendar once
   [set up](docs/google-calendar.md). You see every change first; importing again only updates.
 - **Commute**: for one shift, the last CTA ride home and how late you can leave. Or plan any trip,
-  leaving at or arriving by a time, with up to three changes.
+  leaving at or arriving by a time, with up to three changes. Both can be limited to step-free trips.
+- **Your own ways to travel**: give a time, a price and how you go (on foot, bike, car, shared ride).
+  ShiftRun warns you when your car or bike would be somewhere else.
 
 Your schedule is saved in your browser. The server works out the answers and keeps nothing.
 
@@ -87,7 +89,8 @@ was checked for accessibility, is in [docs/privacy-and-accessibility.md](docs/pr
 - **One browser.** There is no sync between devices. Settings has a backup and restore.
 - **Scheduled, not live.** Delays and cancellations are invisible to it.
 - **Walks between stops are straight-line estimates**, up to 400 m. A river in the way makes one too short.
-- **No step-free filter yet**, so do not rely on it for wheelchair access.
+- **Step-free trips rely on CTA's own markings.** Elevators that are out of service are not known.
+- **CTA only.** Metra and Pace are not included. Walking, cycling and driving use the times you enter.
 - A bus that turns into another route at the end of the line counts as a change.
 - Your own travel estimate always replaces the schedule for that pair of places.
 - The server needs about 300 MB of memory for the full CTA schedule.
