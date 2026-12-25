@@ -36,10 +36,10 @@ const DEFAULTS: Preferences = {
 export function HomePage() {
   return (
     <>
-      <title>ShiftReach: can you get home after your shift?</title>
+      <title>Check a ride home | ShiftRun</title>
       <section className="overflow-hidden bg-sky">
-        <div className="wrap pt-8 md:pt-10">
-          <h1 className="headline text-[4.25rem] md:text-[6.5rem] lg:text-[7.5rem]">
+        <div className="wrap pt-8">
+          <h1 className="headline text-[3.5rem] md:text-[5.5rem]">
             Can you get home after your shift?
           </h1>
           <p className="mt-4 max-w-md text-lg leading-snug md:max-w-none md:text-xl">

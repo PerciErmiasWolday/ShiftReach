@@ -1,0 +1,137 @@
+/**
+ * The user's schedule, kept in this browser's localStorage and nowhere else.
+ *
+ * Components read it with usePlanner() and change it with update(). Every change is written
+ * straight away, so a refresh loses nothing, and other open tabs pick it up.
+ */
+import { useSyncExternalStore } from 'react'
+import type { Plan } from './types'
+
+const KEY = 'shiftrun.planner'
+const VERSION = 1
+
+export interface Saved {
+  version: number
+  plan: Plan
+  week_starts: 'monday' | 'sunday'
+  is_sample: boolean
+}
+interface State extends Saved {
+  /** Set when the last change could not be written, or saved data could not be read. */
+  problem: string | null
+  undo: { label: string; saved: Saved } | null
+}
+
+export const emptyPlan: Plan = {
+  settings: {
+    timezone: 'America/Chicago',
+    currency: 'USD',
+    home_location_id: null,
+    buffer_minutes: 10,
+  },
+  employers: [],
+  locations: [],
+  travel_times: [],
+  commitments: [],
+}
+const fresh: State = {
+  version: VERSION,
+  plan: emptyPlan,
+  week_starts: 'monday',
+  is_sample: false,
+  problem: null,
+  undo: null,
+}
+
+/** Checks the outline only. The server checks every field before a backup file is accepted. */
+export function parseSaved(text: string): Saved {
+  const data = JSON.parse(text) as Partial<Saved> | null
+  const plan = data?.plan
+  const lists = [plan?.employers, plan?.locations, plan?.travel_times, plan?.commitments]
+  if (data?.version !== VERSION || !plan?.settings || !lists.every(Array.isArray))
+    throw new Error('This is not a ShiftRun schedule.')
+  return {
+    version: VERSION,
+    plan,
+    week_starts: data.week_starts === 'sunday' ? 'sunday' : 'monday',
+    is_sample: data.is_sample === true,
+  }
+}
+
+function read(): State {
+  let text: string | null = null
+  try {
+    text = localStorage.getItem(KEY)
+    return text === null ? fresh : { ...fresh, ...parseSaved(text) }
+  } catch {
+    // Never overwrite something we could not read: put it aside first.
+    try {
+      if (text !== null) localStorage.setItem(`${KEY}.unreadable`, text)
+    } catch {
+      /* Storage is unavailable; the message below covers it. */
+    }
+    return {
+      ...fresh,
+      problem: 'Your saved schedule could not be read. A copy was kept in this browser.',
+    }
+  }
+}
+
+let state = read()
+const listeners = new Set<() => void>()
+
+function publish(next: State) {
+  state = next
+  listeners.forEach((listener) => listener())
+}
+
+function write({ version, plan, week_starts, is_sample }: Saved, undo: State['undo']) {
+  const saved: Saved = { version, plan, week_starts, is_sample }
+  let problem: string | null = null
+  try {
+    localStorage.setItem(KEY, JSON.stringify(saved))
+  } catch {
+    problem =
+      'This browser is not letting ShiftRun save. Your changes will be lost when you close the page.'
+  }
+  publish({ ...saved, problem, undo })
+}
+
+const saved = (): Saved => ({
+  version: state.version,
+  plan: state.plan,
+  week_starts: state.week_starts,
+  is_sample: state.is_sample,
+})
+
+/** Change the plan. Give `label` for anything the user may want to take back. */
+export function update(change: (plan: Plan) => Plan, label?: string) {
+  const undo = label ? { label, saved: saved() } : null
+  write({ ...saved(), plan: change(state.plan) }, undo)
+}
+export const replaceAll = (next: Partial<Saved>, label?: string) =>
+  write({ ...saved(), ...next }, label ? { label, saved: saved() } : null)
+export const undo = () => state.undo && write(state.undo.saved, null)
+export const dismissUndo = () => publish({ ...state, undo: null })
+export const exportText = () => JSON.stringify(saved(), null, 2)
+export function deleteEverything() {
+  try {
+    localStorage.removeItem(KEY)
+    localStorage.removeItem(`${KEY}.unreadable`)
+  } catch {
+    /* Nothing was stored. */
+  }
+  publish(fresh)
+}
+/** Read storage again: used when another tab saves, and by tests. */
+export const reload = () => publish(read())
+
+window.addEventListener('storage', (event) => {
+  if (event.key === KEY || event.key === null) reload()
+})
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+export const usePlanner = () => useSyncExternalStore(subscribe, () => state)

@@ -1,0 +1,140 @@
+import { useMutation } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { analyzeSchedule } from '../api'
+import { Field, MinutesInput } from '../components/Field'
+import { chicagoToday } from '../format'
+import {
+  deleteEverything,
+  exportText,
+  parseSaved,
+  replaceAll,
+  update,
+  usePlanner,
+} from '../planner/store'
+
+export function SettingsPage() {
+  const { plan, week_starts } = usePlanner()
+  const file = useRef<HTMLInputElement>(null)
+  const confirmDelete = useRef<HTMLDialogElement>(null)
+
+  const restore = useMutation({
+    mutationFn: async (chosen: File) => {
+      let saved
+      try {
+        saved = parseSaved(await chosen.text())
+      } catch {
+        throw new Error('That file is not a ShiftRun backup. Nothing was changed.')
+      }
+      // The server checks every field, so a damaged file never replaces a good schedule.
+      await analyzeSchedule(saved.plan, chicagoToday(), 1)
+      return saved
+    },
+    onSuccess: (saved) => replaceAll(saved, 'Backup restored.'),
+  })
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `shiftrun-${chicagoToday()}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div className="page max-w-3xl">
+      <title>Settings | ShiftRun</title>
+      <h1 className="headline text-5xl">Settings</h1>
+      <div className="mt-8 grid gap-6 sm:grid-cols-2">
+        <Field label="Your week starts on" hint="Weekly pay is added up from this day.">
+          <select
+            className="field"
+            value={week_starts}
+            onChange={(event) =>
+              replaceAll({ week_starts: event.target.value === 'sunday' ? 'sunday' : 'monday' })
+            }
+          >
+            <option value="monday">Monday</option>
+            <option value="sunday">Sunday</option>
+          </select>
+        </Field>
+        <Field label="Time to spare between places" hint="Anything less is marked as tight.">
+          <MinutesInput
+            value={plan.settings.buffer_minutes}
+            onChange={(minutes) =>
+              update((p) => ({
+                ...p,
+                settings: { ...p.settings, buffer_minutes: Math.min(minutes ?? 0, 240) },
+              }))
+            }
+          />
+        </Field>
+      </div>
+
+      <h2 className="subhead mt-14 border-b-8 border-ink pb-3">Your data</h2>
+      <p className="mt-4 leading-relaxed">
+        Your schedule is saved in this browser, on this device. It is sent to ShiftRun’s server only
+        to work out pay and clashes, and is not kept there. Clearing your browser’s data deletes it,
+        so download a copy now and then.
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={download}>
+          Download a copy
+        </button>
+        <button
+          type="button"
+          className="btn-quiet"
+          disabled={restore.isPending}
+          onClick={() => file.current?.click()}
+        >
+          Restore from a copy
+        </button>
+        <button
+          type="button"
+          className="btn-quiet"
+          onClick={() => confirmDelete.current?.showModal()}
+        >
+          Delete everything
+        </button>
+      </div>
+      <input
+        ref={file}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        aria-label="Backup file"
+        onChange={(event) => {
+          const chosen = event.target.files?.[0]
+          if (chosen) restore.mutate(chosen)
+          event.target.value = ''
+        }}
+      />
+      {restore.isError && (
+        <p role="alert" className="mt-4 font-medium text-signal">
+          {restore.error.message}
+        </p>
+      )}
+      <dialog ref={confirmDelete} className="notice" aria-labelledby="delete-title">
+        <h2 id="delete-title" className="font-display text-3xl font-black">
+          Delete everything?
+        </h2>
+        <p className="mt-3">
+          Your jobs, shifts, classes and places will be removed from this browser. This cannot be
+          undone.
+        </p>
+        <form method="dialog" className="mt-6 flex flex-wrap gap-2">
+          <button className="btn" onClick={deleteEverything}>
+            Delete everything
+          </button>
+          <button className="btn-quiet">Keep it</button>
+        </form>
+      </dialog>
+      <p className="mt-14">
+        <Link to="/how-it-works" className="text-link">
+          How ride checks work
+        </Link>
+      </p>
+    </div>
+  )
+}

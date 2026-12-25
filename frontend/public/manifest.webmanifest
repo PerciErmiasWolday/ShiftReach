@@ -1,0 +1,10 @@
+{
+  "name": "ShiftRun",
+  "short_name": "ShiftRun",
+  "description": "Plan several jobs and classes in one week: pay, clashes and travel.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#15181D",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

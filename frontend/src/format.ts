@@ -36,3 +36,28 @@ export function duration(minutes: number) {
   const rest = minutes % 60
   return rest ? `${Math.floor(minutes / 60)} hr ${rest} min` : `${minutes / 60} hr`
 }
+
+/** Money arrives as an exact decimal string and is only ever formatted, never added up here. */
+export const money = (amount: string) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
+    amount as `${number}`,
+  )
+
+export function addDays(isoDate: string, days: number) {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+/** 0 = Monday, matching the server. */
+export const weekdayOf = (isoDate: string) => (new Date(`${isoDate}T00:00:00Z`).getUTCDay() + 6) % 7
+
+export const weekStart = (isoDate: string, starts: 'monday' | 'sunday') =>
+  addDays(isoDate, starts === 'monday' ? -weekdayOf(isoDate) : -((weekdayOf(isoDate) + 1) % 7))
+
+/** Minutes after midnight as a short clock time: 540 is "9 AM", 570 is "9:30 AM". */
+export function minuteLabel(minute: number) {
+  const hour = Math.floor(minute / 60) % 24
+  const rest = minute % 60
+  return `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, '0')}` : ''} ${hour < 12 ? 'AM' : 'PM'}`
+}

@@ -7,7 +7,7 @@ import type { RideState } from './HomePage'
 
 export function ResultsPage() {
   const state = useLocation().state as RideState | null
-  if (!state) return <Navigate to="/" replace />
+  if (!state) return <Navigate to="/commute" replace />
   return <Results state={state} />
 }
 
@@ -26,7 +26,7 @@ function Results({ state }: { state: RideState }) {
       <div role="alert" className="wrap pt-16">
         <h1 className="headline text-6xl">We could not check this</h1>
         <p className="mt-4 max-w-2xl text-lg">{result.error.message}</p>
-        <Link to="/" state={state} className="btn mt-6">
+        <Link to="/commute" state={state} className="btn mt-6">
           Back to your answers
         </Link>
       </div>
@@ -36,7 +36,7 @@ function Results({ state }: { state: RideState }) {
   const editState: RideState = { request, work: data.origin, home: data.destination }
   return (
     <>
-      <title>Your ride home | ShiftReach</title>
+      <title>Your ride home | ShiftRun</title>
       <header className={BAND[data.status]}>
         {data.feed.is_synthetic && (
           <p className="on-ink">
@@ -55,7 +55,7 @@ function Results({ state }: { state: RideState }) {
           </h1>
           <KeyTimes data={data} />
           <p className="mt-6 max-w-2xl text-lg leading-relaxed">{explain(data, request)}</p>
-          <Link to="/" state={editState} className="text-link mt-4 inline-block py-2">
+          <Link to="/commute" state={editState} className="text-link mt-4 inline-block py-2">
             Change your answers
           </Link>
         </div>
@@ -119,7 +119,7 @@ function explain(data: RideHome, request: RideHomeRequest): string {
   if (data.status === 'UNSUPPORTED_ROUTING')
     return (
       'No single bus or train goes from your work stop to your home stop on any day in this ' +
-      'schedule. ShiftReach can only check direct rides so far, so there may well be a way home ' +
+      'schedule. ShiftRun can only check direct rides so far, so there may well be a way home ' +
       'with a transfer. Another stop within walking distance may also have a direct ride.'
     )
   if (data.status === 'OUTSIDE_DATA_COVERAGE')

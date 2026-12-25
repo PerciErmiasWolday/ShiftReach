@@ -1,3 +1,5 @@
+import type { Analysis, Plan } from './planner/types'
+
 /** Types mirror the Pydantic models in backend/app/main.py. */
 
 export interface RouteBadge {
@@ -97,12 +99,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(`/api/v1${path}`, init)
   } catch {
-    throw new Error('ShiftReach cannot be reached right now. Check your connection and try again.')
+    throw new Error('ShiftRun cannot be reached right now. Check your connection and try again.')
   }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const message = (body as { message?: string } | null)?.message
-    throw new Error(message ?? 'The schedule service is not responding, so nothing was checked.')
+    throw new Error(message ?? 'ShiftRun’s server is not responding, so nothing was checked.')
   }
   return body as T
 }
@@ -116,4 +118,11 @@ export const checkRideHome = (body: RideHomeRequest) =>
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+  })
+/** The plan is analysed and forgotten: the server keeps no copy. */
+export const analyzeSchedule = (plan: Plan, start: string, days: number) =>
+  request<Analysis>('/schedule/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan, start, days }),
   })

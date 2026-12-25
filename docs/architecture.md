@@ -1,23 +1,20 @@
-# ShiftReach architecture
+# ShiftRun architecture
 
 ## Product, in short
 
-**Question:** can I realistically work this job given my transportation?
-**First user:** an hourly worker without a car, deciding on or already working a shift.
-**Phase 1 promise:** for one shift, say whether a direct ride home exists, which is the last, and how
-late the person can leave. No account, nothing stored.
+**Question:** can I realistically manage my work schedule, get everywhere on time, and earn enough?
+**First user:** a student or hourly worker with several jobs and no car.
 
-**User journey:** pick two stops, a day and a finishing time → read a one-sentence answer → drag the
-slider to see what staying late does → change an answer or check the assumptions.
-
-**Pages:** `/` (question), `/results` (answer and overtime), `/how-it-works` (method and limits).
-Planned: weekly schedule, job comparison.
+**Pages:** `/` (what is next, this week), `/schedule`, `/jobs`, `/earnings`, `/settings`, and the
+original ride-home checker at `/commute` and `/results`, which works without a schedule.
 
 ## System
 
 ```mermaid
 flowchart LR
   UI[React app] -->|JSON| API[main.py: validation, response shape]
+  LS[(Browser storage)] <--> UI
+  API --> PL[planner: calendar, conflicts, earnings]
   API --> RH[ride_home.py: delays, limits, status]
   RH --> RT[routing.py: service days, direct rides]
   RT --> DB[(schedule.sqlite3)]
@@ -30,8 +27,25 @@ flowchart LR
 | `ingest.py` | Turn an untrusted zip into a checked database | requests |
 | `routing.py` | Which vehicles go from A to B in a time window? | shifts, HTTP |
 | `ride_home.py` | Closing, walking, waiting, overtime, classification | HTTP |
+| `planner/calendar.py` | Repeating commitments → dated occurrences | pay, travel |
+| `planner/earnings.py` | All money arithmetic | travel, HTTP |
+| `planner/conflicts.py` | Overlaps, and gaps too short to travel | where travel times come from |
+| `planner/api.py` | One stateless endpoint over the three above | storage |
 | `main.py` | Validate input, shape output | transit rules |
-| `frontend/src` | Ask and display. The API precomputes every delay | routing rules |
+| `frontend/src/planner` | Keep the plan in browser storage; pure edits | how totals are worked out |
+| `frontend/src` | Ask and display | routing, pay or clash rules |
+
+## Where the user's schedule lives
+
+**In the browser** (`localStorage`, key `shiftrun.planner`, with a version number). Each question sends
+the plan to `POST /api/v1/schedule/analyze`, which answers and forgets it.
+
+- It keeps the app's existing promise: no account, nothing personal on the server, nobody else's
+  records to keep apart.
+- The maths still exists only once, in Python, where it is property-tested.
+- The cost: no sync between devices, and clearing the browser deletes everything. Settings offers a
+  backup file. Accounts would need the tables in the product brief, plus authentication and migrations.
+- Google Calendar sync would need a server-side home for its tokens. That is a decision for then.
 
 ## Decisions that differ from the original brief
 
@@ -41,8 +55,10 @@ flowchart LR
 - **Plain `sqlite3`, no SQLAlchemy or Alembic yet.** The database is rebuilt from the feed, so there
   is nothing to migrate, and the SQL worth learning stays visible. Add them with PostgreSQL, or when
   the app first stores data that cannot be rebuilt.
-- **No React Hook Form or Zod yet.** One four-field form does not need them; the weekly editor will.
-- **ShiftReach has its own visual system** instead of the brief's navy and teal: Big Shoulders (a
+- **No React Hook Form or Zod.** The browser checks required fields, the server checks everything, and
+  the two editors stayed simple without them.
+- **No employer or shift endpoints.** With browser storage they would have nothing to do.
+- **ShiftRun has its own visual system** instead of the brief's navy and teal: Big Shoulders (a
   typeface drawn for Chicago) with Libre Franklin, flat lake blue, lamp yellow and ink, and
   transit-map lines and station markers. Red is reserved for the last ride and errors.
 
@@ -74,6 +90,7 @@ erDiagram
 | `GET /api/v1/health`, `/data/status` | Loaded feed, coverage, freshness |
 | `GET /api/v1/stops/search?q=` | Stop autocomplete |
 | `GET /api/v1/example` | A sample question for the loaded feed |
+| `POST /api/v1/schedule/analyze` | Items, journeys, clashes and pay for 1 to 42 days of a plan |
 | `POST /api/v1/shifts/ride-home` | The full answer, including every delay from 0 to 240 minutes |
 
 Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404) and "no ride fits"
@@ -81,17 +98,28 @@ Errors are `{code, message}`. "No schedule loaded" (503), "stop not found" (404)
 
 ## Roadmap
 
-1. **LastBusHome**: done, apart from Docker and CI.
-2. **Weekly analyzer**: arrive-by search and a week editor. Reuses `find_rides`.
-3. **Transfers**: Connection Scan. Replaces `find_rides`; `ride_home.py` should barely change.
-4. **Commute economics**: pure `Decimal` functions, no transit dependency.
-   `effective hourly = (gross − transport cost) / (paid hours + commute hours)`
-5. **Job comparison**, 6. **shift optimizer**, 7. **addresses, maps, hosting**, 8. **live data**.
+| Milestone | State |
+|---|---|
+| 0. Preserve the first version | Done: tag `v0.1.0` |
+| 1. Jobs, week calendar, pay, clashes with your own travel times | Done |
+| 2. Transfers, arrive-by search, schedule-based travel between commitments | Next |
+| 3. Calendar import: `.ics` files, then Google Calendar (which also brings WhenToWork) | Google needs an OAuth client that only the project owner can create |
+| 4. Months, pay periods, transport costs, income goals, actual hours | Extends `earnings.py` |
+| 5. Choosing between optional shifts, what-if scenarios | Uses the checks in `conflicts.py` as its compatibility rule |
+| 6. More transport providers | Each needs a real data source |
+| 7. Docker, CI, hosting, automatic schedule refresh | Not started |
 
-Why Connection Scan for phase 3: it is one pass over departures sorted by time, short enough to
-write and explain. Time-dependent Dijkstra needs a priority queue and careful edge functions. RAPTOR
-handles transfer limits more naturally, but has more moving parts. The catch is that a maximum
-number of transfers needs one label per transfer count at each stop.
+How each requested feature stands against the code:
+
+| Feature | Class |
+|---|---|
+| Direct rides, overtime simulation, holidays, clock changes | Already implemented |
+| Employers, roles, dated rates, overrides, week view, overlap and travel checks | Implemented in milestone 1 |
+| Limits on weekly hours and rest, monthly view, several workplaces per employer | Requires extension |
+| Transfers, latest departure, accessibility data (`transfers.txt`, `pathways.txt` are not imported yet) | Requires a new module |
+| `.ics` import, optimizer, income goals, pay reconciliation | Requires a new module |
+| Google Calendar, WhenToWork, Metra, Pace, walking routes, live data | Requires an external integration |
+| Where the car is parked in mixed trips, rideshare prices | Requires future research |
 
 ## Main risks
 
@@ -101,4 +129,6 @@ number of transfers needs one label per transfer count at each stop.
 | "No direct route" read as "no way home" | Separate status and wording |
 | Schedule expires unnoticed | Coverage shown on every page; dates outside it are refused |
 | A schedule taken as a guarantee | Stated beside every result |
+| Optional shifts mistaken for income | Separate totals everywhere; ones that clash are left out |
+| Browser storage cleared or unreadable | Backup file; unreadable data is set aside, never overwritten |
 | Host needs a 255 MB database file | Decide when choosing hosting |

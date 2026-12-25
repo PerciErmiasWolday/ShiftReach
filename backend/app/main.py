@@ -14,10 +14,12 @@ from pydantic import BaseModel, Field
 from app import synthetic
 from app.db import open_schedule
 from app.errors import AppError
+from app.planner.api import router as planner_router
 from app.ride_home import MAX_DELAY, Analysis, Limits, analyze
 from app.routing import Place, Ride, search_places
 
-app = FastAPI(title="ShiftReach API", version="0.1.0")
+app = FastAPI(title="ShiftRun API", version="0.2.0")
+app.include_router(planner_router)
 
 
 def schedule() -> Iterator[sqlite3.Connection]:

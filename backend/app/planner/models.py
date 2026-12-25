@@ -1,0 +1,138 @@
+"""What the user tells us. The browser stores exactly this shape and sends it for analysis."""
+
+from datetime import date, time
+from decimal import Decimal
+from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+Id = Annotated[str, Field(min_length=1, max_length=64)]
+Name = Annotated[str, Field(min_length=1, max_length=120)]
+Minutes = Annotated[int, Field(ge=0, le=240)]
+Money = Annotated[Decimal, Field(ge=0, le=10_000, max_digits=9, decimal_places=4)]
+
+# Named so that a field called "date" does not hide the type.
+Date = date
+
+Kind = Literal["shift", "class", "exam", "appointment", "study", "personal"]
+
+
+class PayRate(BaseModel):
+    """An hourly rate that applies from a date onwards. No date means "from the beginning"."""
+
+    hourly: Money
+    effective_from: date | None = None
+
+
+class Role(BaseModel):
+    id: Id
+    name: Name
+    rates: list[PayRate] = Field(default=[], max_length=50)
+    break_minutes: Minutes = 0  # unpaid
+    preparation_minutes: Minutes = 0
+    closing_minutes: Minutes = 0
+
+
+class Employer(BaseModel):
+    id: Id
+    name: Name
+    color: str = Field(max_length=20)
+    location_id: Id | None = None
+    roles: list[Role] = Field(min_length=1, max_length=20)
+
+
+class Location(BaseModel):
+    id: Id
+    name: Name
+
+
+class TravelTime(BaseModel):
+    """The user's own estimate. It counts in both directions unless the reverse is also given."""
+
+    from_id: Id
+    to_id: Id
+    minutes: int = Field(ge=0, le=600)
+
+
+class Repeat(BaseModel):
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(min_length=1, max_length=7)  # 0 = Mon
+    until: date | None = None
+
+
+class Commitment(BaseModel):
+    id: Id
+    kind: Kind
+    title: str = Field("", max_length=120)
+    date: Date
+    start: time
+    end: time  # at or before `start` means the next day
+    location_id: Id | None = None
+    online: bool = False  # can be attended from anywhere, so it needs no travel
+    protected: bool = False
+    # Shifts only
+    employer_id: Id | None = None
+    role_id: Id | None = None
+    status: Literal["confirmed", "optional", "requested"] = "confirmed"
+    hourly_override: Money | None = None
+    break_minutes: Minutes | None = None  # None: use the role's usual value
+    preparation_minutes: Minutes | None = None
+    closing_minutes: Minutes | None = None
+    # Weekly repetition
+    repeat: Repeat | None = None
+    skip_dates: list[Date] = Field(default=[], max_length=400)
+    notes: str = Field("", max_length=2000)
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if self.start == self.end:
+            raise ValueError("start and end are the same time")
+        if self.kind == "shift" and not (self.employer_id and self.role_id):
+            raise ValueError("a shift needs an employer and a role")
+        return self
+
+
+class Settings(BaseModel):
+    timezone: str = "America/Chicago"
+    currency: str = Field("USD", pattern=r"^[A-Z]{3}$")
+    home_location_id: Id | None = None
+    # Being less early than this is worth a warning.
+    buffer_minutes: Minutes = 10
+
+    @field_validator("timezone")
+    @classmethod
+    def known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError("unknown time zone") from error
+        return value
+
+
+class Plan(BaseModel):
+    settings: Settings = Settings()
+    employers: list[Employer] = Field(default=[], max_length=50)
+    locations: list[Location] = Field(default=[], max_length=100)
+    travel_times: list[TravelTime] = Field(default=[], max_length=5000)
+    commitments: list[Commitment] = Field(default=[], max_length=500)
+
+    @model_validator(mode="after")
+    def references_exist(self) -> Self:
+        for ids in (
+            [c.id for c in self.commitments],
+            [e.id for e in self.employers],
+            [p.id for p in self.locations],
+        ):
+            if len(ids) != len(set(ids)):
+                raise ValueError("two entries share an id")
+        places = {p.id for p in self.locations}
+        roles = {(e.id, r.id) for e in self.employers for r in e.roles}
+        used = [e.location_id for e in self.employers] + [c.location_id for c in self.commitments]
+        used += [i for t in self.travel_times for i in (t.from_id, t.to_id)]
+        used.append(self.settings.home_location_id)
+        if any(place is not None and place not in places for place in used):
+            raise ValueError("a place is used but not defined")
+        for c in self.commitments:
+            if c.kind == "shift" and (c.employer_id, c.role_id) not in roles:
+                raise ValueError("a shift uses a job that is not defined")
+        return self

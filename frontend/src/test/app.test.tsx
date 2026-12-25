@@ -113,7 +113,7 @@ const show = () =>
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/commute']}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,

@@ -1,6 +1,6 @@
 import type { Config } from 'tailwindcss'
 
-/** ShiftReach's design tokens. Tailwind's own palette is replaced, not extended. */
+/** ShiftRun's design tokens. Tailwind's own palette is replaced, not extended. */
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {

@@ -1,12 +1,23 @@
-# ShiftReach
+# ShiftRun
 
-**Know your commute before you accept the shift.**
+**All your jobs in one week that works.**
 
-A higher wage is not much use if the last train leaves before the shift ends. ShiftReach takes a
-work stop, a home stop and a finishing time, and answers from the official schedule: can you get
-home, what is the last ride that works, and how many minutes late can you leave before you miss it?
+ShiftRun is for people balancing several jobs and classes. Put everything in one week and see what
+you will earn, what clashes, and whether you can get from one commitment to the next. It also checks
+rides home against the official Chicago Transit Authority schedule.
 
-This is Phase 1 (LastBusHome). It covers direct Chicago Transit Authority buses and trains.
+(It began as ShiftReach. The repository, and the `SHIFTREACH_DATA_DIR` setting, keep that name.)
+
+**What it does today**
+
+- **Schedule**: shifts, classes and appointments in one week, including repeating and overnight ones.
+- **Jobs**: several employers, roles, and hourly rates that can change from a date.
+- **Earnings**: projected pay before tax by day, week and job. Optional shifts are kept separate.
+- **Clashes**: overlaps, and gaps too short to close up, travel and get ready. Travel times are your
+  own estimates for now.
+- **Commute**: for one shift, the last direct CTA ride home and how late you can leave.
+
+Your schedule is saved in your browser. The server works out the answers and keeps nothing.
 
 ## Run it
 
@@ -41,12 +52,14 @@ cd frontend && npm test && npm run lint && npm run build
 
 ## How it is built
 
-React → FastAPI → ride-home analysis → routing → SQLite ← GTFS importer.
+React → FastAPI → planner (calendar, clashes, pay) or ride-home analysis → routing → SQLite ← GTFS importer.
 See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
 [docs/algorithms.md](docs/algorithms.md) for how the answers are worked out.
 
 ## Limits
 
+- **Pay is before tax.** Overtime rules are not applied.
+- **One browser.** There is no sync between devices. Settings has a backup and restore.
 - **Scheduled, not live.** Delays and cancellations are invisible to it.
 - **Direct rides only.** Trips needing a transfer are reported as "not checked", never as "impossible".
 - Walking times are whatever you enter.
@@ -56,5 +69,5 @@ See [docs/architecture.md](docs/architecture.md) for the design and roadmap, and
 ## Data
 
 Data provided by Chicago Transit Authority, used under its
-[Developer License Agreement](https://www.transitchicago.com/developers/terms/). ShiftReach is not
+[Developer License Agreement](https://www.transitchicago.com/developers/terms/). ShiftRun is not
 affiliated with or endorsed by CTA. The feed is downloaded, not stored in this repository.

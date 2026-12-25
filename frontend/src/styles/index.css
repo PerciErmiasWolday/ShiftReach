@@ -60,6 +60,72 @@
   .btn {
     @apply inline-flex min-h-[3.25rem] items-center justify-center gap-3 bg-ink px-6 text-base font-semibold text-white hover:bg-lamp hover:text-ink;
   }
+  .btn-quiet {
+    @apply inline-flex min-h-[3.25rem] items-center border-2 border-ink px-6 font-semibold hover:bg-lamp;
+  }
+  .btn-small {
+    @apply min-h-11 bg-ink px-4 font-semibold text-white hover:bg-lamp hover:text-ink;
+  }
+  .btn-small-quiet {
+    @apply min-h-11 border-2 border-ink px-4 font-semibold hover:bg-lamp;
+  }
+  .btn-icon {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center hover:bg-lamp;
+  }
+  .tab {
+    @apply flex min-h-[3.75rem] flex-col items-center justify-center gap-1 text-xs font-semibold;
+    @apply lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base;
+  }
+  .page {
+    @apply w-full max-w-[90rem] px-5 pt-8 md:px-10;
+  }
+
+  /* A radio or checkbox drawn as a block. The input stays in place for keyboards. */
+  .choice {
+    @apply flex min-h-11 cursor-pointer items-center bg-sky-pale px-4 text-[0.9375rem] font-semibold hover:bg-sky;
+  }
+  .choice:has(:checked) {
+    @apply bg-ink text-white;
+  }
+  .swatch {
+    @apply h-11 w-11 cursor-pointer border-2 border-ink;
+  }
+  .swatch:has(:checked) {
+    box-shadow:
+      inset 0 0 0 4px #fff,
+      0 0 0 2px var(--ink);
+  }
+  .choice:has(:focus-visible),
+  .swatch:has(:focus-visible) {
+    @apply relative z-[1];
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  .hours {
+    background-image: linear-gradient(var(--rule) 1px, transparent 1px);
+  }
+
+  .sheet {
+    @apply m-0 ml-auto h-dvh max-h-none w-full max-w-[36rem] flex-col border-0 border-l-4 border-ink bg-white p-0 text-ink;
+  }
+  .sheet[open] {
+    @apply flex;
+    animation: slide-in 0.18s ease-out;
+  }
+  .notice {
+    @apply max-w-md border-4 border-ink bg-white p-6 text-ink;
+  }
+  .sheet::backdrop,
+  .notice::backdrop {
+    background: rgb(21 24 29 / 0.55);
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(3rem);
+    }
+  }
+
   .text-link {
     @apply font-semibold underline decoration-2 underline-offset-4 hover:decoration-4;
   }

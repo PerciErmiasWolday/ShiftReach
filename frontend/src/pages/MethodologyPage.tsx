@@ -33,7 +33,7 @@ export function MethodologyPage() {
     [
       'What it cannot tell you',
       [
-        'Scheduled is not guaranteed. ShiftReach does not see delays, cancellations or crowding.',
+        'Scheduled is not guaranteed. ShiftRun does not see delays, cancellations or crowding.',
         'Only direct rides are checked. When a trip needs a transfer, we say so instead of saying you cannot get home.',
         'Walking times are the ones you enter. A scheduled ride says nothing about how safe a stop or a walk is.',
       ],
@@ -47,10 +47,10 @@ export function MethodologyPage() {
   ]
   return (
     <>
-      <title>How it works | ShiftReach</title>
+      <title>How it works | ShiftRun</title>
       <div className="bg-lamp">
-        <h1 className="wrap headline pb-6 pt-16 text-[4.25rem] md:pt-24 md:text-[7rem]">
-          How ShiftReach works
+        <h1 className="wrap headline pb-6 pt-10 text-[3.5rem] md:pt-14 md:text-[5.5rem]">
+          How ShiftRun works
         </h1>
       </div>
       <div className="wrap">
