@@ -353,6 +353,10 @@ that can still matter*. For the most pay, that is pay. With an hours limit, hour
 and time are both kept, because a ratio cannot be built up step by step. This is Pareto dominance,
 the idea RAPTOR uses for arrival time and number of rides.
 
+**When confirmed commitments overlap and a car or bike is used**, there is no single order to follow the vehicle in.
+Dropping "worse" schedules is not safe then, so every combination is kept (up to the same limit) and the full rules
+decide about the vehicle at the end. A random test found this: the search used to refuse even the week as it stood.
+
 **Cost.** O(n × L²) at worst, for L labels in a situation. L is small in practice, but limits and pay per
 hour can make it grow. Above 4,000 labels the search keeps the best and the page says the answer may
 not be the very best.

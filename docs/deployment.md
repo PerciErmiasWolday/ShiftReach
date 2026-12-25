@@ -19,7 +19,7 @@ Measured on December 25, 2026 with the full CTA schedule.
 | Memory, schedule import | 125 MB at most, for about 40 seconds | |
 | Disk that survives restarts | 312 MB, twice that during an import | 2 GB |
 | Temporary disk | 100 MB for the download | Any |
-| Processor | A new week takes 0.9 s, a trip 0.13 s | One shared core is enough for 10 to 30 people |
+| Processor | On a laptop: a new week 0.9 s, a trip 0.13 s; 30 new weeks at the same moment, 6.7 s for the last | One shared core should do for 10 to 30 people. **Not measured on a host's shared core, which is slower** |
 | Processes | One. Each would hold its own timetable | |
 | Pages | 0.5 MB, served by the same container | No separate host |
 | HTTPS | Required: the plan is sent with every question | |
@@ -80,7 +80,9 @@ This starts something that costs money. You need an account with a payment card.
    curl https://that-name.fly.dev/api/v1/health
    ```
 
-5. Open the address on your phone. Add a job and a shift, look up a trip, download a copy.
+5. Open the address on your phone. Add a job and a shift, look up a trip, download a copy. If a new week takes more
+   than about 5 seconds, change `size` to `shared-cpu-2x` in `fly.toml` and deploy again. With 2 GB of memory that
+   machine was listed at $13.39 a month.
 6. For Google Calendar, add the new address to the client ID: [google-calendar.md](google-calendar.md).
 
 Update later with `fly deploy`. To stop paying, delete the app: `fly apps destroy that-name`. Nobody loses a
