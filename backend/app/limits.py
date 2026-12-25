@@ -148,7 +148,8 @@ class Limits:
             )
             await reply(scope, receive, send)
             return
-        if scope["method"] != "POST":
+        # Turns are for working things out. Waiting for Google or Microsoft must not use them up.
+        if scope["method"] != "POST" or path.startswith("/api/v1/sync"):
             await self.app(scope, receive, send)
             return
         if self.places == 0:

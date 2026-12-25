@@ -112,6 +112,9 @@ class Calendar(BaseModel):
     rules: list[Rule] = Field(default=[], max_length=200)
     declined: list[str] = Field(default=[], max_length=5000)  # events the user left out
     imported_at: datetime | None = None
+    # For calendars that are checked again and again. Nothing is applied unasked unless "auto".
+    updates: Literal["review", "auto"] = "review"
+    where: Literal["browser", "server"] = "browser"  # who reads it
 
 
 class Commitment(BaseModel):

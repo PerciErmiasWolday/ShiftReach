@@ -7,7 +7,7 @@ descriptions and guest lists are never read.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import recurring_ical_events
 from icalendar import Calendar, Component, Event
@@ -213,6 +213,73 @@ def read_google(items: Iterable[GoogleEvent], first: date, last: date, tz: ZoneI
             tz=tz,
         )
         if cancelled or first <= event.day <= last:
+            found.append(event)
+            _check_size(found)
+    return Reading(None, found, unreadable)
+
+
+# ---- Outlook
+
+
+class OutlookTime(BaseModel):
+    dateTime: datetime
+    timeZone: str = Field("UTC", max_length=80)
+
+    def moment(self) -> datetime | None:
+        if self.dateTime.tzinfo:
+            return self.dateTime
+        try:
+            # We always ask for UTC. Another name is honoured if it is one we know.
+            return self.dateTime.replace(tzinfo=ZoneInfo(self.timeZone))
+        except (ZoneInfoNotFoundError, ValueError):
+            return None
+
+
+class OutlookLocation(BaseModel):
+    displayName: str | None = Field(None, max_length=5000)
+
+
+class OutlookEvent(BaseModel):
+    """The parts of a Microsoft Graph event we use."""
+
+    id: str = Field(max_length=1100)
+    subject: str | None = Field(None, max_length=5000)
+    location: OutlookLocation | None = None
+    start: OutlookTime | None = None
+    end: OutlookTime | None = None
+    isAllDay: bool = False
+    isCancelled: bool = False
+    seriesMasterId: str | None = Field(None, max_length=1100)
+    originalStart: datetime | None = None
+
+
+def read_outlook(items: Iterable[OutlookEvent], first: date, last: date, tz: ZoneInfo) -> Reading:
+    """Events listed with calendarView, so Microsoft has already unrolled every series."""
+    found = []
+    unreadable = 0
+    for item in items:
+        start: date | None = item.start.moment() if item.start else None
+        end: date | None = item.end.moment() if item.end else None
+        if start is None or end is None or item.start is None or item.end is None:
+            unreadable += 1
+            continue
+        if item.isAllDay:  # midnight in no particular zone: only the date means something
+            start, end = item.start.dateTime.date(), item.end.dateTime.date()
+        original = item.originalStart
+        if original and not original.tzinfo:
+            original = original.replace(tzinfo=UTC)
+        repeats = item.seriesMasterId is not None and original is not None
+        event = _event(
+            uid=(item.seriesMasterId if repeats else None) or item.id,
+            instance=_instance(original) if repeats and original else "",
+            title=item.subject or "",
+            location=(item.location.displayName if item.location else None) or "",
+            start=start,
+            end=end,
+            cancelled=item.isCancelled,
+            tz=tz,
+        )
+        if first <= event.day <= last:
             found.append(event)
             _check_size(found)
     return Reading(None, found, unreadable)

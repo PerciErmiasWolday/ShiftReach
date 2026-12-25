@@ -314,3 +314,90 @@ def test_google_cancelled_repeats_time_zones_and_all_day_events() -> None:
 def test_request_must_have_exactly_one_source() -> None:
     body = {"plan": plan(), "first": "2027-01-04", "last": "2027-04-30"}
     assert client.post("/api/v1/calendar/preview", json=body).status_code == 422
+
+
+# ---- Calendars that are read again and again
+
+
+def test_a_shift_deleted_and_added_again_under_a_new_id_keeps_what_the_user_set() -> None:
+    start = google_plan()
+    mine = edit(accept(start, preview(None, start, **google(SINGLE))), hourly_override="25")
+    (same,) = preview(None, mine, **google(SINGLE | {"id": "new"}))["changes"]
+    assert same["state"] == "unchanged" and same["commitment"]["source"]["uid"] == "new"
+    assert same["commitment"]["id"] == mine["commitments"][0]["id"]
+    # Moved at the same time, with the old one listed as deleted.
+    later = SINGLE | {"id": "new", "start": at("17:00")}
+    old = {"id": "g1", "status": "cancelled"}
+    (moved,) = preview(None, mine, **google(old, later))["changes"]
+    assert moved["state"] == "changed"
+    assert moved["commitment"]["start"] == "17:00:00"
+    assert moved["commitment"]["hourly_override"] == "25"
+
+
+def test_two_new_shifts_for_one_gone_are_not_guessed_at() -> None:
+    start = google_plan()
+    mine = accept(start, preview(None, start, **google(SINGLE)))
+    early = SINGLE | {"id": "a", "start": at("08:00"), "end": at("09:00")}
+    late = SINGLE | {"id": "b", "start": at("20:00"), "end": at("22:00")}
+    result = preview(None, mine, **google(early, late))
+    assert sorted(states(result)) == ["new", "new", "removed"]
+
+
+def test_a_file_that_is_only_part_of_a_calendar_does_not_move_shifts() -> None:
+    other = event("s9", "Recreation Supervisor", "20270105T060000", "20270105T080000")
+    assert sorted(states(preview(ics(other), imported(SHIFT)))) == ["missing", "new"]
+
+
+def test_refusing_a_move_is_remembered() -> None:
+    mine = imported(SHIFT)
+    (change,) = preview(ics(MOVED), mine)["changes"]
+    kept = mine | {"commitments": [change["keep"]]}
+    assert change["keep"]["start"] == "16:00:00"
+    assert states(preview(ics(MOVED), kept)) == ["unchanged"]
+
+
+# ---- Outlook. The shapes follow the Microsoft Graph reference; no real account was used.
+
+
+def graph(clock: str, day: str = "2027-01-05") -> dict[str, str]:
+    return {"dateTime": f"{day}T{clock}:00.0000000", "timeZone": "UTC"}
+
+
+MEETING = {"id": "o1", "subject": "Gym Supervisor", "type": "singleInstance", "isAllDay": False,
+           "isCancelled": False, "location": {"displayName": "Main  gym"},
+           "start": graph("22:00"), "end": graph("02:00", "2027-01-06")}  # fmt: skip
+WEEKLY = {"id": "o2-1", "subject": "Supervisor", "type": "occurrence", "seriesMasterId": "o2",
+          "originalStart": "2027-01-06T15:00:00Z", "start": graph("15:00", "2027-01-06"),
+          "end": graph("16:00", "2027-01-06")}  # fmt: skip
+
+
+def outlook(*items: dict[str, Any]) -> dict[str, Any]:
+    return {"outlook": list(items), "outlook_calendar_id": "AAMk"}
+
+
+def test_outlook_events_import_update_and_disappear() -> None:
+    start = plan(SHIFT_RULE)
+    start["calendars"][0]["id"] = "outlook:AAMk"
+    result = preview(None, start, **outlook(MEETING, WEEKLY))
+    assert result["source"] == "outlook" and states(result) == ["new", "new"]
+    mine = accept(start, result)
+    assert pay(mine) == "100.00"
+    first = result["changes"][0]
+    assert (first["start"], first["end"], first["location"]) == ("16:00:00", "20:00:00", "Main gym")
+    assert set(states(preview(None, mine, **outlook(MEETING, WEEKLY)))) == {"unchanged"}
+    moved = WEEKLY | {"start": graph("17:00", "2027-01-06"), "end": graph("18:00", "2027-01-06")}
+    assert states(preview(None, mine, **outlook(MEETING, moved))) == ["unchanged", "changed"]
+    cancelled = MEETING | {"isCancelled": True}
+    assert states(preview(None, mine, **outlook(cancelled, WEEKLY))) == ["removed", "unchanged"]
+    assert states(preview(None, mine, **outlook(WEEKLY))) == ["removed", "unchanged"]
+
+
+def test_outlook_all_day_and_odd_events() -> None:
+    start = plan(SHIFT_RULE)
+    start["calendars"][0]["id"] = "outlook:AAMk"
+    holiday = MEETING | {"isAllDay": True, "start": graph("00:00", "2027-01-18"),
+                         "end": graph("00:00", "2027-01-19")}  # fmt: skip
+    odd = MEETING | {"id": "x", "start": {"dateTime": "2027-01-05T10:00:00", "timeZone": "Nowhere"}}
+    result = preview(None, start, **outlook(holiday, odd, {"id": "bare"}))
+    assert [(c["state"], c["date"]) for c in result["changes"]] == [("unsupported", "2027-01-18")]
+    assert result["unreadable"] == 2

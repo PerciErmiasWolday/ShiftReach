@@ -31,6 +31,8 @@ from app.planner.choices import router as choices_router
 from app.ride_home import MAX_DELAY, Analysis, Limits, analyze, legs_of
 from app.routing import Place, Ride, get_place, search_places
 from app.schemas import LegOut, RouteOut
+from app.sync.api import router as sync_router
+from app.sync.api import running as sync_running
 from app.timetable import warm_up
 from app.web import Guard, SinglePageApp
 
@@ -69,8 +71,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load timetables in the background, so the server answers at once and is soon fast."""
     stop = Event()
     Thread(target=keep_timetables_loaded, args=(stop,), daemon=True).start()
+    sync = sync_running()
+    if sync:
+        sync.start()
     yield
     stop.set()
+    if sync:
+        sync.stop()
 
 
 # The interactive API pages are for development. They load scripts from another site.
@@ -90,6 +97,7 @@ app.add_middleware(Guard)  # added last, so it runs first
 app.include_router(planner_router)
 app.include_router(choices_router)
 app.include_router(import_router)
+app.include_router(sync_router)
 
 
 def schedule() -> Iterator[sqlite3.Connection]:

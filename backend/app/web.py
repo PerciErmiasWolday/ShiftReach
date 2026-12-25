@@ -9,13 +9,15 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # The largest honest request is two copies of a full plan, for a what-if.
 MOST_BYTES = 8_000_000
+MICROSOFT_NOTICES = "/api/v1/sync/hooks/microsoft"
 
-# Google is here only for its sign-in and calendar, both called straight from the browser.
+# Google and Microsoft are here only for sign-in and calendars, called straight from the browser.
 PAGE_POLICY = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self' https://accounts.google.com/gsi/client",
-        "connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/",
+        "connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/"
+        " https://login.microsoftonline.com https://graph.microsoft.com",
         "frame-src https://accounts.google.com/gsi/",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data:",
@@ -29,7 +31,7 @@ HEADERS = {
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
     "permissions-policy": "geolocation=(), camera=(), microphone=()",
-    "cross-origin-opener-policy": "same-origin-allow-popups",  # Google's sign-in is a pop-up
+    "cross-origin-opener-policy": "same-origin-allow-popups",  # signing in is a pop-up
     # Browsers ignore this on plain HTTP, so it does no harm on localhost.
     "strict-transport-security": "max-age=31536000",
     "x-robots-tag": "noindex",  # an invited beta, not something to find in a search
@@ -49,7 +51,9 @@ class Guard:
         given = dict(scope["headers"])
         length = given.get(b"content-length", b"0")
         too_big = not length.isdigit() or int(length) > MOST_BYTES
-        if too_big or b"transfer-encoding" in given:  # a body of unknown size
+        # Microsoft may not say how long its notices are. That page counts for itself.
+        unknown = b"transfer-encoding" in given and scope["path"] != MICROSOFT_NOTICES
+        if too_big or unknown:
             reply = JSONResponse(
                 {"code": "TOO_LARGE", "message": "That is more than ShiftRun can take at once."},
                 413,

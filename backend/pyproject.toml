@@ -9,6 +9,7 @@ dependencies = [
   "tzdata",
   "icalendar>=6",
   "recurring-ical-events>=3.6",
+  "cryptography>=43",
 ]
 
 [project.optional-dependencies]
@@ -22,7 +23,7 @@ build-backend = "setuptools.build_meta"
 version = { attr = "app.VERSION" }
 
 [tool.setuptools]
-packages = ["app", "app.importer", "app.planner"]
+packages = ["app", "app.importer", "app.planner", "app.sync"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

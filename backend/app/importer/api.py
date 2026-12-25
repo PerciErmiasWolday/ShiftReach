@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 
 from app.importer.compare import State, compare
-from app.importer.events import GoogleEvent, read_google, read_ics
+from app.importer.events import GoogleEvent, OutlookEvent, read_google, read_ics, read_outlook
 from app.planner.models import Calendar, Commitment, Plan
 
 router = APIRouter(prefix="/api/v1/calendar")
@@ -24,16 +24,19 @@ class PreviewIn(BaseModel):
     plan: Plan
     first: date
     last: date
-    # One of the two:
+    # One of the three. A synced list must be everything the calendar has in these dates:
+    # an accepted event that is not in it counts as removed.
     ics: str | None = Field(None, max_length=3_000_000)
     file_name: str = Field("Calendar", max_length=255)
     google: list[GoogleEvent] | None = Field(None, max_length=5000)
     google_calendar_id: str = Field("", max_length=290)
+    outlook: list[OutlookEvent] | None = Field(None, max_length=5000)
+    outlook_calendar_id: str = Field("", max_length=290)
 
     @model_validator(mode="after")
     def check(self) -> Self:
-        if (self.ics is None) == (self.google is None):
-            raise ValueError("send either a file or Google events")
+        if sum(given is not None for given in (self.ics, self.google, self.outlook)) != 1:
+            raise ValueError("send a file, Google events or Outlook events")
         if not timedelta(0) <= self.last - self.first <= LONGEST:
             raise ValueError("the dates must cover a year at most")
         return self
@@ -56,7 +59,7 @@ class ChangeOut(BaseModel):
 class PreviewOut(BaseModel):
     calendar_id: str
     calendar_name: str
-    source: Literal["file", "google"]
+    source: Literal["file", "google", "outlook"]
     changes: list[ChangeOut]
     unreadable: int
     read_at: datetime
@@ -70,17 +73,23 @@ def preview(body: PreviewIn) -> PreviewOut:
         name = reading.name or body.file_name.removesuffix(".ics") or "Calendar"
         # A file has no identity of its own, so exports with the same name count as one calendar.
         known = Calendar(id=f"file:{name}"[:300], name=name)
+        source: Literal["file", "google", "outlook"] = "file"
+    elif body.outlook is not None:
+        source = "outlook"
+        reading = read_outlook(body.outlook, body.first, body.last, tz)
+        known = Calendar(id=f"outlook:{body.outlook_calendar_id}", name="Outlook")
     else:
+        source = "google"
         reading = read_google(body.google or [], body.first, body.last, tz)
         known = Calendar(id=f"google:{body.google_calendar_id}", name="Google Calendar")
     calendar = next((c for c in body.plan.calendars if c.id == known.id), known)
     changes = compare(
-        body.plan, calendar, reading.events, body.first, body.last, complete=body.ics is None
+        body.plan, calendar, reading.events, body.first, body.last, complete=source != "file"
     )
     return PreviewOut(
         calendar_id=calendar.id,
         calendar_name=calendar.name,
-        source="google" if body.ics is None else "file",
+        source=source,
         changes=[ChangeOut.model_validate(c, from_attributes=True) for c in changes],
         unreadable=reading.unreadable,
         read_at=datetime.now(tz),

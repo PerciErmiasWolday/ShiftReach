@@ -43,8 +43,10 @@ class Change:
     start: time | None = None
     end: time | None = None
     existing_id: str | None = None
-    commitment: Commitment | None = None  # what to save if accepted
-    keep: Commitment | None = None  # both_changed: what to save if the user keeps their own
+    # What to save if accepted. On an unchanged event: the same thing under the event's new id.
+    commitment: Commitment | None = None
+    # What to save if the user keeps their own, so that the same question does not come back.
+    keep: Commitment | None = None
     notes: list[str] = field(default_factory=list)
 
 
@@ -59,6 +61,7 @@ def compare(
         if c.source and c.source.calendar_id == calendar.id
     }
     declined = set(calendar.declined)
+    _find_recreated(imported, events, declined, first, last, complete=complete)
     twins = _Twins(plan, calendar, first, last)
     changes: dict[str, Change] = {}
     for event in events:
@@ -106,6 +109,51 @@ def compare(
     return found
 
 
+def _find_recreated(
+    imported: dict[str, Commitment], events: list[CalendarEvent], declined: set[str],
+    first: date, last: date, *, complete: bool,
+) -> None:  # fmt: skip
+    """Some scheduling sites delete a shift and add it again under a new id instead of changing it.
+    Recognise it, or the user's pay, role and notes would go with the old one."""
+    listed = {e.key for e in events if not e.cancelled}
+    cancelled = {e.key for e in events if e.cancelled}
+    fresh = [
+        e for e in events
+        if not e.cancelled and e.key not in imported and e.key not in declined and fits_in_a_day(e)
+    ]  # fmt: skip
+
+    def adopt(old: str, event: CalendarEvent) -> None:
+        imported[event.key] = imported.pop(old)
+        fresh.remove(event)
+
+    def lost() -> list[tuple[str, CalendarSource]]:
+        return [
+            (key, c.source) for key, c in imported.items()
+            if c.source and key not in listed and first <= c.source.date <= last
+        ]  # fmt: skip
+
+    # The same title at the same time is the same event.
+    for key, was in lost():
+        for event in fresh:
+            now = _snapshot(event, was.calendar_id)
+            if (now.title, now.date, now.start, now.end) == (
+                was.title, was.date, was.start, was.end,
+            ):  # fmt: skip
+                adopt(key, event)
+                break
+    # One gone and one new with the same title on the same day: it was moved. With more, who knows.
+    gone: dict[tuple[str, date], list[str]] = defaultdict(list)
+    arrived: dict[tuple[str, date], list[CalendarEvent]] = defaultdict(list)
+    for key, was in lost():
+        if complete or key in cancelled:
+            gone[was.title, was.date].append(key)
+    for event in fresh:
+        arrived[event.title, event.day].append(event)
+    for same, keys in gone.items():
+        if len(keys) == len(arrived[same]) == 1:
+            adopt(keys[0], arrived[same][0])
+
+
 def _clock(moment: datetime | None) -> time | None:
     return moment.time().replace(tzinfo=None) if moment else None
 
@@ -123,8 +171,10 @@ def _follow(change: Change, event: CalendarEvent, mine: Commitment) -> None:
     was = mine.source
     assert was
     now = _snapshot(event, was.calendar_id)
-    if now == was:
+    if now == was.model_copy(update={"uid": now.uid, "instance": now.instance}):
         change.state = "unchanged"
+        if now != was:
+            change.commitment = mine.model_copy(update={"source": now})
         return
     before, after = (was.date, was.start, was.end), (now.date, now.start, now.end)
     current = (mine.date, mine.start, mine.end)
@@ -135,6 +185,7 @@ def _follow(change: Change, event: CalendarEvent, mine: Commitment) -> None:
         update={"date": now.date, "start": now.start, "end": now.end}
     )
     change.state = "changed"
+    change.keep = mine.model_copy(update={"source": now})
     if after == before:
         change.commitment = keep
     elif current not in (before, after):
