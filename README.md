@@ -299,8 +299,9 @@ The test suite covers scheduling, financial calculations, transit routing, calen
 | Test suite | Passing tests |
 |---|---:|
 | Backend | 285 |
-| Frontend | 70 |
-| **Total** | **355** |
+| Frontend | 77 |
+| Online demo | 14 |
+| **Total** | **376** |
 
 Additional verification includes:
 
@@ -422,6 +423,7 @@ Check live transit conditions before relying on a last-ride recommendation.
 | [Algorithms](docs/algorithms.md) | Implementation details and complexity analysis |
 | [Verification](docs/verification.md) | Testing methodology and performance results |
 | [Deployment](docs/deployment.md) | Deployment and infrastructure |
+| [Online demo](docs/demo.md) | How the backend runs in the browser, and free hosting |
 | [Calendar synchronization](docs/calendar-sync.md) | External calendar integration |
 | [Privacy and accessibility](docs/privacy-and-accessibility.md) | Data handling and accessibility |
 | [Engineering study guide](docs/study-guide.md) | Core engineering concepts and exercises |

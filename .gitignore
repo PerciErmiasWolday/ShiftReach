@@ -24,6 +24,8 @@ __pycache__/
 .ruff_cache/
 .hypothesis/
 *.egg-info/
+# Cloudflare's local server
+.wrangler/
 # Node
 node_modules/
 dist/

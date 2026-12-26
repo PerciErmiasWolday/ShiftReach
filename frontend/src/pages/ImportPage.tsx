@@ -8,6 +8,7 @@ import { Connect } from '../components/import/Connect'
 import { FromServer } from '../components/import/FromServer'
 import { UpdatesChoice } from '../components/sync/UpdatesChoice'
 import { acceptedByDefault, applyImport, historyOf, setRules } from '../planner/edit'
+import { DEMO } from '../mode'
 import { current, saveChanges, usePlanner } from '../planner/store'
 import type { Calendar, Change, ImportPreview, Plan } from '../planner/types'
 import { lastFeed, noteReviewed } from '../sync/engine'
@@ -124,10 +125,16 @@ function Choose({ onChoose }: { onChoose: (source: Source) => void }) {
           }}
         />
       </section>
-      <Connect provider="google" onChoose={onChoose} />
-      <Connect provider="outlook" onChoose={onChoose} />
+      {!DEMO && (
+        <>
+          <Connect provider="google" onChoose={onChoose} />
+          <Connect provider="outlook" onChoose={onChoose} />
+        </>
+      )}
       <p className="mt-10 max-w-2xl leading-relaxed text-soft">
-        WhenToWork: turn on its export to Google Calendar, then bring that calendar in here.
+        {DEMO
+          ? 'Google Calendar and Outlook cannot be connected in the demo.'
+          : 'WhenToWork: turn on its export to Google Calendar, then bring that calendar in here.'}
       </p>
     </>
   )

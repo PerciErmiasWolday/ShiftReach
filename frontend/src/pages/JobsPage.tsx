@@ -6,6 +6,7 @@ import { JobEditor } from '../components/JobEditor'
 import { PlaceSelect } from '../components/PlaceSelect'
 import { StopPicker } from '../components/StopPicker'
 import { chicagoToday, dateLabel, money } from '../format'
+import { DEMO } from '../mode'
 import { JOB_COLORS } from '../planner/display'
 import { newJob } from '../planner/drafts'
 import { deleteLocation, setTravel, travelBetween, tripBetween } from '../planner/edit'
@@ -141,7 +142,9 @@ function Places() {
             <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">
               Your own travel times
             </summary>
-            <p className="text-sm text-soft">Leave empty to use the CTA schedule.</p>
+            <p className="text-sm text-soft">
+              Leave empty to use the {DEMO ? 'made-up' : 'CTA'} schedule.
+            </p>
             <ul>
               {pairs.map(([a, b]) => (
                 <li

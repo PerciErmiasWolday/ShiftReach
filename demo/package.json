@@ -1,0 +1,18 @@
+{
+  "name": "shiftrun-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "wrangler dev --port 8787",
+    "test": "node --test test/engine.test.mjs test/files.test.mjs",
+    "test:browser": "node --test test/browser.test.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "playwright-core": "^1.50.0",
+    "pyodide": "314.0.8",
+    "wrangler": "^4.0.0"
+  }
+}

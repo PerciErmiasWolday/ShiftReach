@@ -4,6 +4,7 @@ import { analyzeSchedule } from '../api'
 import { chicagoToday, dateLabel } from '../format'
 import { disconnectGoogle } from '../google'
 import { disconnectMicrosoft } from '../microsoft'
+import { DEMO } from '../mode'
 import {
   contents,
   downloadBackup,
@@ -180,7 +181,8 @@ export function YourData() {
           Delete everything?
         </h2>
         <p className="mt-3">
-          This deletes {here}, and any calendar on ShiftRun’s server. It cannot be undone.
+          This deletes {here}
+          {!DEMO && ', and any calendar on ShiftRun’s server'}. It cannot be undone.
         </p>
         <p className="mt-2">
           <button type="button" className="text-link min-h-11" onClick={copy}>

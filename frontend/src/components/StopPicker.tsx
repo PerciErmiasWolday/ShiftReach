@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { searchStops, type Place } from '../api'
 import { usePlanner } from '../planner/store'
+import { DEMO } from '../mode'
 
 interface StopPickerProps {
   label: string
@@ -87,7 +88,7 @@ export function StopPicker({ label, value, onChange, error }: StopPickerProps) {
         aria-invalid={Boolean(error)}
         aria-describedby={`${id}-hint`}
         autoComplete="off"
-        placeholder="Station or street corner"
+        placeholder={DEMO ? 'Such as Loop Plaza' : 'Station or street corner'}
         className={`field ${error ? 'border-signal' : ''}`}
         value={text}
         onChange={(event) => {

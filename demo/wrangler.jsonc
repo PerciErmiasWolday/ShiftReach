@@ -1,0 +1,14 @@
+{
+  // Files only. There is no "main", so no Worker code runs and there is nothing to bill:
+  // Cloudflare serves static files free and without a daily limit.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shiftrun",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "assets": {
+    "directory": "./dist",
+    // Addresses such as /schedule are pages inside index.html.
+    "not_found_handling": "single-page-application",
+  },
+}

@@ -30,6 +30,8 @@ One server cannot be copied to handle more people without another disk. For 30 p
 
 ## Which host
 
+For $0 there is the [online demo](demo.md): static files, with a made-up timetable. The hosts below run the full app.
+
 Prices were read from the companies' own pages on December 25, 2026, in US dollars before tax. Check them
 again before paying.
 

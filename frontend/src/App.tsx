@@ -15,6 +15,8 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import { getFeed } from './api'
 import { ErrorScreen } from './components/ErrorScreen'
 import type { Week } from './components/WeekNav'
+import { DemoNotice } from './demo/DemoNotice'
+import { demoWeek } from './demo/sample'
 import { chicagoToday, weekStart } from './format'
 import { ChangesPage } from './pages/ChangesPage'
 import { EarningsPage } from './pages/EarningsPage'
@@ -32,6 +34,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { WhatIfPage } from './pages/WhatIfPage'
 import { TripPage } from './pages/TripPage'
 import { isPrivateConnection } from './device'
+import { DEMO } from './mode'
 import { clearPlan, dismissUndo, undo, usePlanner } from './planner/store'
 import { startSyncing } from './sync/engine'
 import { useTestNotes } from './testNotes'
@@ -76,7 +79,7 @@ export function App() {
   useEffect(startSyncing, [])
 
   // Schedule and Earnings show the same week, so moving between them keeps your place.
-  const [picked, setStart] = useState(chicagoToday)
+  const [picked, setStart] = useState(DEMO ? demoWeek : chicagoToday)
   const week: Week = { start: weekStart(picked, week_starts), setStart }
 
   // Moving to a new page: start at the top and tell screen readers where they are.
@@ -192,6 +195,7 @@ function Notices() {
   const { pathname } = useLocation()
   return (
     <section aria-label="Notices">
+      {DEMO && <DemoNotice />}
       {!isPrivateConnection() && (
         <p className="bg-lamp px-5 py-3 font-medium md:px-10">
           This page is not on https, so others on your network could read your schedule.
@@ -216,7 +220,7 @@ function Notices() {
           {problem}
         </p>
       )}
-      {is_sample && (
+      {is_sample && !DEMO && (
         <p className="flex flex-wrap items-center gap-x-5 border-b-2 border-ink px-5 py-1 md:px-10">
           This is a made-up sample week.
           <button type="button" className="text-link min-h-11" onClick={clearPlan}>

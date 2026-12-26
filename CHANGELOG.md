@@ -1,5 +1,10 @@
 # Changes
 
+## Next
+
+- **Online demo.** The same pages and the same Python backend, running in the visitor's browser on a made-up timetable.
+  Static files only, for free hosting: [docs/demo.md](docs/demo.md).
+
 ## 0.4.0-beta.1
 
 The first version meant for other people to use.

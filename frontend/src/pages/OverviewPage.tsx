@@ -12,7 +12,9 @@ import { RouteSummary } from '../components/Legs'
 import { SyncLine } from '../components/sync/SyncLine'
 import { TrainScene } from '../components/TrainScene'
 import type { Week } from '../components/WeekNav'
+import { demoPlan, isFirstLook, lookAround } from '../demo/sample'
 import { chicagoToday, clock, day, duration, money, weekStart } from '../format'
+import { DEMO } from '../mode'
 import { firmClashes } from '../planner/display'
 import { samplePlan } from '../planner/sample'
 import { replaceAll, usePlanner } from '../planner/store'
@@ -30,11 +32,22 @@ function useNow() {
 }
 
 export function OverviewPage({ week }: { week: Week }) {
-  const { plan } = usePlanner()
+  const { plan, is_sample } = usePlanner()
+  const [firstLook, setFirstLook] = useState(() => DEMO && isFirstLook())
+  if (firstLook && is_sample)
+    return (
+      <Welcome
+        onLook={() => {
+          lookAround()
+          setFirstLook(false)
+        }}
+      />
+    )
   return plan.employers.length || plan.commitments.length ? <Dashboard week={week} /> : <Welcome />
 }
 
-function Welcome() {
+/** `onLook`: the demo's first page, where the sample week is already waiting. */
+function Welcome({ onLook }: { onLook?: () => void }) {
   const { week_starts } = usePlanner()
   const { data: feed, isError } = useQuery({ queryKey: ['feed'], queryFn: getFeed })
   const cta = feed ? !feed.is_synthetic : !isError
@@ -50,22 +63,32 @@ function Welcome() {
             See what you will earn, what clashes, and whether you can get there in time.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link to="/jobs" className="btn">
-              Add your first job
-            </Link>
-            <button
-              type="button"
-              className="text-link min-h-11"
-              onClick={() =>
-                replaceAll({
-                  plan: samplePlan(weekStart(chicagoToday(), 'monday'), cta),
-                  week_starts,
-                  is_sample: true,
-                })
-              }
-            >
-              Look around a sample week
-            </button>
+            {onLook ? (
+              <button type="button" className="btn" onClick={onLook}>
+                Look around a sample week
+              </button>
+            ) : (
+              <>
+                <Link to="/jobs" className="btn">
+                  Add your first job
+                </Link>
+                <button
+                  type="button"
+                  className="text-link min-h-11"
+                  onClick={() =>
+                    replaceAll({
+                      plan: DEMO
+                        ? demoPlan()
+                        : samplePlan(weekStart(chicagoToday(), 'monday'), cta),
+                      week_starts,
+                      is_sample: true,
+                    })
+                  }
+                >
+                  Look around a sample week
+                </button>
+              </>
+            )}
             <Link to="/commute" className="text-link py-2">
               Just check a ride home
             </Link>

@@ -5,6 +5,7 @@ import { getFeed } from '../api'
 import { Field } from '../components/Field'
 import { copyText, isPrivateConnection } from '../device'
 import { dateLabel } from '../format'
+import { DEMO } from '../mode'
 import { usePlanner } from '../planner/store'
 import { describeTestNotes, readTestNotes, startTestNotes, stopTestNotes } from '../testNotes'
 import { useTrouble } from '../trouble'
@@ -26,9 +27,20 @@ const START: ReactNode[] = [
   </>,
 ]
 
+const DIFFERENT = [
+  'Lines, stops and transit times are made up. The full app uses the published CTA schedule.',
+  'Pay, clashes, trips and shift choices are worked out by the same code as the full app, running in this browser.',
+  'Google Calendar and Outlook cannot be connected. Importing an .ics file works.',
+  'What you change stays in this browser and is not sent anywhere.',
+]
+
 const LIMITS = [
-  'Times are scheduled, not live. Check with CTA before the last ride of the night.',
-  'Only CTA buses and trains are covered.',
+  ...(DEMO
+    ? []
+    : [
+        'Times are scheduled, not live. Check with CTA before the last ride of the night.',
+        'Only CTA buses and trains are covered.',
+      ]),
   'Step-free trips do not know when an elevator is out of service.',
   'Pay is before tax, without overtime rates, tips or deductions.',
   'Your weekly hours limit is not checked against visa or work rules.',
@@ -40,6 +52,26 @@ export function HelpPage() {
     <div className="page max-w-3xl">
       <title>Help | ShiftRun</title>
       <h1 className="headline text-5xl">Help</h1>
+
+      {DEMO && (
+        <>
+          <h2 id="demo" className="subhead mt-10 border-b-8 border-ink pb-3">
+            About this demo
+          </h2>
+          <ul>
+            {DIFFERENT.map((text) => (
+              <li key={text} className="border-b border-rule py-3">
+                {text}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3">
+            <a href="https://github.com/PerciErmiasWolday/ShiftReach" className="text-link py-1">
+              Source and how to run the full app
+            </a>
+          </p>
+        </>
+      )}
 
       <h2 className="subhead mt-10 border-b-8 border-ink pb-3">Get started</h2>
       <ol className="help-links">
@@ -71,9 +103,10 @@ export function HelpPage() {
         Your information
       </h2>
       <p className="mt-4 leading-relaxed">
-        Your schedule is saved only in this browser. Our server uses it to work out answers and does
-        not keep it. If you choose to have a calendar read on the server, it keeps that calendar and
-        your sign-in, encrypted, until you disconnect.
+        Your schedule is saved only in this browser.{' '}
+        {DEMO
+          ? 'The demo has no server, so it is never sent anywhere.'
+          : 'Our server uses it to work out answers and does not keep it. If you choose to have a calendar read on the server, it keeps that calendar and your sign-in, encrypted, until you disconnect.'}
       </p>
       <p className="mt-3">
         <Link to="/settings#data" className="text-link py-1">

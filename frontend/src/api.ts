@@ -7,6 +7,7 @@ import type {
   Priority,
   Recommendation,
 } from './planner/types'
+import { send } from './transport'
 
 /** Types mirror the Pydantic models in backend/app/main.py. */
 
@@ -131,7 +132,7 @@ export class Refusal extends Error {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api/v1${path}`, { signal: AbortSignal.timeout(MOST_WAIT), ...init })
+    response = await send(path, { signal: AbortSignal.timeout(MOST_WAIT), ...init })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError')
       throw new Error('ShiftRun took too long to answer. Try again in a minute.')

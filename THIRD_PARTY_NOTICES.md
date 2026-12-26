@@ -42,4 +42,17 @@ Installed from PyPI, not copied into this repository. Exact versions are in [`ba
 The two LGPL libraries are used unchanged, as separate installed packages. Whoever passes on a *container image* passes on copies of all of the above,
 and has to include their licences and, for the LGPL ones, let people replace them. The packages in the image carry their licence files.
 
+## In the online demo
+
+`npm run build` in [`demo/`](demo) adds these to the pages, downloaded and checked against fixed hashes. Nothing of it is in this repository.
+Their licences are added to the demo's `licenses.txt`.
+
+| | Licence |
+|---|---|
+| [Pyodide](https://github.com/pyodide/pyodide) | MPL 2.0 |
+| CPython and its standard library | PSF 2.0 |
+| The server's packages above that the planner uses | As above |
+
+The two LGPL libraries are included as readable source, so they can be replaced.
+
 Development tools (pytest, Hypothesis, mypy, Ruff, Vite, Vitest, ESLint, Tailwind and others) are not part of what is delivered.
