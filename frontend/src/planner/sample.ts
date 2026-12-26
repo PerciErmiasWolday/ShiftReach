@@ -1,8 +1,23 @@
 import { addDays } from '../format'
 import type { Commitment, Employer, Plan } from './types'
 
-/** A made-up week to explore. Four jobs, 32 confirmed hours, $672.50, and a few problems. */
-export function samplePlan(monday: string): Plan {
+/** Made up, like the rest: people enter what they pay. */
+const FARE = '2.50'
+/** Used for the trips the CTA schedule would answer, when it is not loaded. Made up. */
+const WITHOUT_CTA: [string, string, number][] = [
+  ['home', 'campus', 35],
+  ['home', 'library', 35],
+  ['home', 'gym', 40],
+  ['home', 'office', 30],
+  ['home', 'shop', 35],
+  ['office', 'gym', 25],
+]
+
+/**
+ * A made-up week to explore. Four jobs, 32 confirmed hours, $672.50, and a few problems.
+ * `cta`: whether the real CTA schedule is loaded, which knows the stations below.
+ */
+export function samplePlan(monday: string, cta = true): Plan {
   const job = (
     id: string, name: string, color: string, location_id: string,
     roles: [string, string, string][], closing = 0,
@@ -32,7 +47,7 @@ export function samplePlan(monday: string): Plan {
       buffer_minutes: 10,
       max_transfers: 2,
       step_free: false,
-      fare: null,
+      fare: FARE,
       max_week_minutes: null,
       min_rest_minutes: null,
     },
@@ -46,14 +61,31 @@ export function samplePlan(monday: string): Plan {
       ['shop', 'Bookstore', 'station:41320', 'Belmont', 4],
     ].map(
       ([id, name, place_id, stop_name, walk_minutes]) =>
-        ({ id, name, place_id, stop_name, walk_minutes }) as Plan['locations'][0],
+        ({
+          id,
+          name,
+          place_id: cta ? place_id : null,
+          stop_name: cta ? stop_name : null,
+          walk_minutes,
+        }) as Plan['locations'][0],
     ),
     travel_times: [
       ['campus', 'library', 10],
       ['library', 'gym', 25],
       ['campus', 'gym', 20],
       ['office', 'campus', 50],
-    ].map(([from_id, to_id, minutes]) => ({ from_id, to_id, minutes }) as Plan['travel_times'][0]),
+    ]
+      .map(([from_id, to_id, minutes]) => ({ from_id, to_id, minutes }) as Plan['travel_times'][0])
+      .concat(
+        cta
+          ? []
+          : WITHOUT_CTA.map(([from_id, to_id, minutes]) => ({
+              from_id,
+              to_id,
+              minutes,
+              cost: FARE,
+            })),
+      ),
     employers: [
       job('internship', 'Internship', 'coral', 'office', [['intern', 'Software Intern', '28.00']]),
       job('recreation', 'Recreation Center', 'yellow', 'gym', [

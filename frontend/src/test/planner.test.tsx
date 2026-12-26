@@ -199,6 +199,16 @@ test('everything can be deleted', async () => {
   await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
 })
 
+test('the sample week is complete without the CTA schedule', () => {
+  // On the made-up network most trips used to have no travel time.
+  const { locations, travel_times } = samplePlan(MONDAY, false)
+  expect(locations.every((l) => l.place_id === null)).toBe(true)
+  const known = travel_times.map((t) => [t.from_id, t.to_id].sort().join())
+  for (const l of locations)
+    if (l.id !== 'home') expect(known).toContain(['home', l.id].sort().join())
+  expect(samplePlan(MONDAY).travel_times).toHaveLength(4)
+})
+
 test('changing one date of a series leaves the rest', () => {
   const plan = samplePlan(MONDAY)
   const lecture = plan.commitments[0]

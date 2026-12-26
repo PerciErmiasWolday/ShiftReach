@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { getFeed } from '../api'
 import { Agenda } from '../components/Agenda'
 import { AnalysisProblem } from '../components/AnalysisProblem'
 import { BackupReminder } from '../components/BackupReminder'
@@ -34,6 +36,8 @@ export function OverviewPage({ week }: { week: Week }) {
 
 function Welcome() {
   const { week_starts } = usePlanner()
+  const { data: feed, isError } = useQuery({ queryKey: ['feed'], queryFn: getFeed })
+  const cta = feed ? !feed.is_synthetic : !isError
   return (
     <>
       <title>ShiftRun</title>
@@ -55,7 +59,7 @@ function Welcome() {
               className="text-link min-h-11"
               onClick={() =>
                 replaceAll({
-                  plan: samplePlan(weekStart(chicagoToday(), 'monday')),
+                  plan: samplePlan(weekStart(chicagoToday(), 'monday'), cta),
                   week_starts,
                   is_sample: true,
                 })
