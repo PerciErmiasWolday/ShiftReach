@@ -349,7 +349,10 @@ function About() {
         {feed &&
           !feed.is_synthetic &&
           `The CTA schedule was last updated ${dateLabel(feed.retrieved_at.slice(0, 10))} and covers ${dateLabel(feed.valid_from)} to ${dateLabel(feed.valid_until)}. Data provided by ${feed.agency_name}. `}
-        ShiftRun is independent and not affiliated with any transit agency or employer.
+        ShiftRun is independent and not affiliated with any transit agency or employer.{' '}
+        <a className="text-link" href="/licenses.txt">
+          Fonts and software by others
+        </a>
       </p>
     </>
   )
