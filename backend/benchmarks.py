@@ -2,6 +2,9 @@
 
 .venv/bin/python -m app.ingest cta       once, for the real CTA schedule
 .venv/bin/python benchmarks.py           about half a minute
+
+The last line is the optimizer's worst case: confirmed commitments that overlap while a car is
+used. It then keeps every combination, up to a limit, and is allowed to say "not certain".
 """
 
 import random
@@ -72,6 +75,22 @@ def busy_week(monday: date) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def tangled_week(monday: date) -> dict[str, Any]:
+    """The same week, with a second commitment over a confirmed one and every trip by car."""
+    week = busy_week(monday)
+    clash = next(c for c in week["commitments"] if c["id"] == "fixed-0")
+    week["commitments"].append(
+        clash | {"id": "clash", "employer_id": "Gym", "location_id": "Gym", "start": "10:00"}
+    )
+    places = ["home", *JOBS]
+    week["travel_times"] = [
+        {"from_id": a, "to_id": b, "minutes": 15, "way": "car"}
+        for i, a in enumerate(places)
+        for b in places[i + 1 :]
+    ]
+    return week
+
+
 def timed(work: Callable[[], object]) -> float:
     started = time.perf_counter()
     work()
@@ -112,6 +131,9 @@ def main() -> None:
     results.append(("The same week again", timed(week), 0.5))
     results.append(("Choose among 21 offers", timed(lambda: optimize(ask)), 5))
     results.append(("Choose again", timed(lambda: optimize(ask)), 1))
+
+    worst = OptimizeIn(plan=Plan.model_validate(tangled_week(monday)), start=monday)
+    results.append(("Choose, worst case", timed(lambda: optimize(worst)), 10))
 
     for what, seconds, limit in results:
         print(f"{what:34}{seconds:8.3f} s{'   TOO SLOW' if seconds > limit else ''}")
