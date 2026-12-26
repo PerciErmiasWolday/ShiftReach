@@ -1,6 +1,6 @@
 # Changes
 
-## 0.4.0-beta.1 (not released yet)
+## 0.4.0-beta.1
 
 The first version meant for other people to use.
 
