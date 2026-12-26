@@ -10,7 +10,7 @@ public. Made-up numbers that show the same problem are just as good. Security pr
 
 ## Set up
 
-Follow the [quick start](README.md#quick-start). The made-up network is enough for every test.
+Follow the [getting started steps](README.md#getting-started). The made-up network is enough for every test.
 
 ## Before a pull request
 

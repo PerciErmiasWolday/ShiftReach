@@ -1,235 +1,460 @@
-# ShiftRun
+<h1 align="center">ShiftRun</h1>
 
-![The train from ShiftRun's start page pulling in to an elevated platform where someone is waiting](docs/images/train.gif)
+<p align="center">
+  <strong>Can I take this shift and still make it home?</strong>
+</p>
 
-ShiftRun checks whether a week of several jobs and classes can really be done: if there is time to get from one to the next, if there
-is still a ride home after closing, and what is left of the pay once travel is counted.
+<p align="center">
+  A scheduling and earnings planner for people balancing multiple jobs, classes, and public transportation.
+</p>
 
-This is a beta, 0.4.0-beta.1. It runs on your own computer and is not hosted anywhere. Calendar sync has not been tested with a real
-Google or Microsoft account yet. [What was tested, and how](docs/verification.md)
+<p align="center">
+  <img src="docs/images/train.gif" alt="ShiftRun homepage animation" width="100%">
+</p>
 
-[Quick start](#quick-start) ·
-[How it works](#how-it-works) ·
-[Development](#development-setup) ·
-[Limits](#known-limitations) ·
-[Documentation](#documentation)
+<p align="center">
+  <a href="#the-idea">The idea</a> ·
+  <a href="#demo">Demo</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#under-the-hood">Architecture</a> ·
+  <a href="#what-i-learned">What I learned</a>
+</p>
 
-## Why I built this
+---
 
-I'm a college student in Chicago, and I balance multiple jobs with my classes. A calendar can show me that one shift ends at 3:00 and a
-class starts at 3:45. It can't tell me that the trip takes 50 minutes, that the last train leaves before we finish closing, or that a
-shift across town pays less per hour than it looks once the ride is counted.
+## The idea
 
-So I built something that checks the whole week against the CTA schedule. It is for students and hourly workers with more than one job
-who get around by bus and train.
+As a college student balancing multiple jobs and classes in Chicago, I often find myself switching between my work schedules, Google Calendar, and transit apps just to figure out what my week looks like.
 
-![A week in ShiftRun: four jobs and three classes, with clashes listed above the calendar](docs/images/schedule.png)
+Sometimes the hardest part of accepting a shift is figuring out whether I can actually make it there.
 
-*Every screenshot shows the made-up sample week that comes with the app, not my own schedule.*
+If I finish work at 3 PM and have a class at 3:45 PM, my calendar says I'm available. But what if the commute takes 50 minutes?
 
-## What it finds
+What if I pick up a closing shift and miss the last train home?
 
-The sample week has four jobs and three classes. On paper it works: 32 paid hours, $672.50 before tax. ShiftRun points out what the
-calendar hides:
+What if the job that pays me more per hour actually earns me less once I account for transportation and commuting time?
 
-- On Thursday the internship ends at 3:00 and the seminar starts at 3:45, but the trip takes 50 minutes. That is 5 minutes short,
-  and $168.00 of the week's pay depends on sorting it out.
-- On Monday there are only 5 minutes to spare between the library and the recreation center.
-- After $20.00 in fares and 7 hours of travel, the week pays $652.50, or $16.68 for each hour given to it.
-- Two more shifts are on offer. One fits and adds $92.00. The other overlaps a class.
+I built ShiftRun to answer those questions in one place.
 
-These figures are for January 11 to 17, 2027, on the real CTA schedule. Without that schedule the sample uses made-up travel times,
-so travel comes out slightly different.
+## Demo
 
-| Which shifts to take | How late can I stay? |
+### Your entire week in one place
+
+![Weekly schedule](docs/images/schedule.png)
+
+Bring together shifts, classes, appointments, and other commitments. ShiftRun checks whether you have enough time to get from one place to another and shows exactly where your schedule breaks down.
+
+### Which shifts should I take?
+
+![Shift optimizer](docs/images/optimize.png)
+
+When multiple shifts are available, ShiftRun compares the possible combinations based on your existing commitments, travel time, availability, and personal priorities.
+
+You can prioritize:
+
+- Making the most money.
+- Maximizing earnings after transportation costs.
+- Getting the highest effective hourly rate.
+- Reaching a weekly income goal.
+- Working for a preferred employer.
+
+Each recommendation includes an explanation of why a shift was accepted or left out.
+
+### Can I still get home?
+
+![Last ride home](docs/images/ride-home.png)
+
+Using published Chicago Transit Authority schedules, ShiftRun finds available routes home after work.
+
+You can also see what happens if you stay an extra 15, 30, or 60 minutes.
+
+### How much am I actually making?
+
+![Earnings breakdown](docs/images/earnings.png)
+
+Track earnings across multiple jobs, compare pay periods, account for transportation costs, and see how much of your time goes toward commuting.
+
+### On mobile
+
+<p align="center">
+  <img src="docs/images/mobile.png" alt="ShiftRun mobile interface" width="85%">
+</p>
+
+*All screenshots use fictional schedules and sample data.*
+
+---
+
+## A week with ShiftRun
+
+Consider a student working four jobs while taking three classes.
+
+| | Weekly breakdown |
+|---|---:|
+| Jobs | 4 |
+| Classes | 3 |
+| Scheduled working hours | 32 |
+| Gross earnings | $672.50 |
+| Transportation expenses | $20.00 |
+| Earnings after transportation | **$652.50** |
+
+At first glance, the schedule looks manageable.
+
+After checking the actual travel requirements, ShiftRun finds a few problems.
+
+- **Monday:** There are only five minutes to spare between two commitments.
+- **Thursday:** An internship ends at 3 PM, but the commute to a 3:45 PM class takes 50 minutes.
+- **Additional shifts:** One available shift adds $92 to the week. Another overlaps a class.
+
+This example is available directly in the application through the sample week.
+
+---
+
+## Features
+
+| Feature | Description |
 |---|---|
-| ![Optimizer result: take the Recreation Center shift, leave the Internship shift because it overlaps a class](docs/images/optimize.png) | ![Ride home result with the last train and a slider for staying late](docs/images/ride-home.png) |
+| Multi-job scheduling | Manage multiple employers, roles, locations, and hourly rates. |
+| Conflict detection | Identify overlapping commitments and insufficient commuting time. |
+| Transit routing | Find scheduled bus and train connections using CTA data. |
+| Last ride home | Determine how late you can leave work and still catch a scheduled ride. |
+| Shift optimization | Compare combinations of available shifts against your priorities. |
+| Earnings tracking | Calculate daily, weekly, monthly, and per-job earnings. |
+| What-if scenarios | Experiment with schedule changes before committing to them. |
+| Pay stub comparison | Compare recorded working hours with expected pay. |
+| Calendar integration | Import calendar files and connect external calendar providers. |
+| Accessibility | Support keyboard navigation and scheduled step-free transit searches. |
+| Transportation tracking | Account for walking, cycling, driving, and shared rides. |
 
-It can also:
+---
 
-- plan any CTA trip with up to three changes, optionally step-free
-- show pay by day, week, month, job and role, including rates that change on a date
-- try a change before you make it, such as finishing late
-- compare the hours you worked with your pay stub
-- import shifts from an `.ics` file ([Google Calendar and Outlook](#calendar-integration) need your own client ID)
+## Getting started
 
-![Earnings: pay for the week, what is left after travel, and pay by job and day](docs/images/earnings.png)
+You can run ShiftRun locally without creating an account or obtaining API keys.
 
-![Overview, schedule and earnings on a phone](docs/images/mobile.png)
+### Prerequisites
 
-More screenshots: [start page](docs/images/welcome.png) · [overview](docs/images/overview.png) · [jobs](docs/images/jobs.png) · [calendar import](docs/images/import.png)
+- Python 3.12+
+- Node.js 22+
+- Git
 
-## Quick start
-
-Needs Python 3.12 or newer and Node 22 or newer. No accounts, keys or CTA data are required.
+### Clone the repository
 
 ```bash
 git clone https://github.com/PerciErmiasWolday/ShiftReach.git
-cd ShiftReach/backend
-python3.12 -m venv .venv
-.venv/bin/pip install -c constraints.txt -e '.[dev]'
-.venv/bin/python -m app.ingest synthetic       # a small made-up transit network
-.venv/bin/uvicorn app.main:app --port 8000 --no-access-log
+cd ShiftReach
 ```
 
-In a second terminal:
-
-```bash
-cd ShiftReach/frontend
-npm ci
-npm run dev                                    # http://localhost:5173
-```
-
-Open <http://localhost:5173> and press **Look around a sample week**.
-
-(The project began as ShiftReach. The repository and the `SHIFTREACH_` settings keep that name.)
-
-### Use the real CTA schedule
+### Start the backend
 
 ```bash
 cd backend
-.venv/bin/python -m app.ingest cta             # downloads about 100 MB, builds a 310 MB database, about a minute
-.venv/bin/python -m app.ingest refresh         # later: only if CTA has published a newer one
+
+python3.12 -m venv .venv
+
+.venv/bin/pip install -c constraints.txt -e '.[dev]'
+
+.venv/bin/python -m app.ingest synthetic
+
+.venv/bin/uvicorn app.main:app --port 8000 --no-access-log
 ```
 
-A new schedule is checked before it replaces the old one. CTA's data is never stored in this repository.
+### Start the frontend
 
-### With Docker
+Open another terminal from the repository root.
 
 ```bash
-docker compose up --build                      # http://localhost:8080
+cd frontend
+
+npm ci
+
+npm run dev
 ```
 
-This downloads the CTA schedule on the first start and looks for a newer one every day. Rides are available after a minute or two;
-everything else works at once. `docker compose down` stops it, and `-v` also deletes the schedule.
+Open [localhost:5173](http://localhost:5173) and explore the sample week.
 
-## How it works
+### Using real Chicago transit data
+
+From the backend directory:
+
+```bash
+.venv/bin/python -m app.ingest cta
+```
+
+To refresh an existing schedule:
+
+```bash
+.venv/bin/python -m app.ingest refresh
+```
+
+The importer validates each new schedule before replacing the previous one.
+
+### Docker
+
+Alternatively, run the application from the repository root.
+
+```bash
+docker compose up --build
+```
+
+Open [localhost:8080](http://localhost:8080).
+
+Docker automatically downloads the CTA schedule on startup and checks for updates daily.
+
+---
+
+## Under the hood
+
+One of the things I wanted to explore with this project was how scheduling, transportation, and financial calculations interact.
+
+A change to a single shift can affect someone's commute, earnings, availability, and ability to accept another shift.
+
+That relationship influenced how I designed the application.
+
+### Architecture
 
 ```mermaid
-flowchart LR
-  B["Browser: React, plan in localStorage"] -->|plan as JSON| A["FastAPI: checks, limits"]
-  A --> P["Planner: conflicts, pay, optimizer"]
-  P --> R["RAPTOR trip search"]
-  R --> D[("SQLite schedule")]
-  C["CTA schedule zip"] --> I["Importer: validate, then swap"] --> D
+flowchart TD
+    A[React and TypeScript] --> B[FastAPI]
+    A --> C[Browser Storage]
+
+    B --> D[Scheduling Engine]
+    B --> E[Earnings Engine]
+    B --> F[Shift Optimizer]
+
+    D --> G[Transit Routing Engine]
+    F --> D
+    F --> E
+
+    G --> H[(SQLite)]
+
+    I[CTA GTFS Data] --> J[Import and Validation]
+    J --> H
 ```
 
-The schedule you type in stays in your browser. Each question sends it to the server, which answers and forgets it. The rules for pay, travel and conflicts exist once, in Python.
+### Technology stack
 
-The main decisions, and what they cost:
-
-| Decision | Instead of | Why, and the price |
-|---|---|---|
-| RAPTOR for trips | Dijkstra | Its rounds are the number of rides, so "at most two changes" is free. Timetables stay in memory, about 330 MB |
-| Own dynamic program for choosing shifts | A solver library, or best paid first | It uses the planner's own rules and is tested against every combination. In rare large weeks it may stop early, and says so |
-| The plan in the browser | Accounts and a database | No store of people's wages to protect. The price: one device, and backups by hand |
-| A new database file for each schedule | Updating tables | A failed import cannot damage the one in use |
-| `Decimal` and whole minutes for money | Floats | Days, weeks and jobs add up to the same cent |
-
-| Technology | Why |
+| Layer | Technologies |
 |---|---|
-| Python 3.12, FastAPI, Pydantic | Typed request checks, and the same models throughout the planner |
-| SQLite | The schedule is read-only and rebuilt from its source; no server to run |
-| React 19, TypeScript, Vite, Tailwind | An interactive calendar with strict types and a small build |
-| TanStack Query | Requests, retries and loading states without own code |
-| pytest, Hypothesis, Vitest | Property tests suit time, money and search, where examples miss cases |
+| Frontend | React 19, TypeScript, Tailwind CSS, Vite |
+| Backend | Python, FastAPI, Pydantic |
+| Database | SQLite |
+| Transit data | GTFS, Chicago Transit Authority |
+| State and requests | TanStack Query |
+| Testing | Pytest, Hypothesis, Vitest |
+| Infrastructure | Docker, GitHub Actions |
 
-[Architecture](docs/architecture.md) covers the parts, data models and failure handling. [Algorithms](docs/algorithms.md) covers each method with its cost, alternatives and limits.
+### Engineering decisions
 
-## Development setup
+#### Transit routing
 
-```bash
-# backend/
-.venv/bin/pytest
-.venv/bin/mypy && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+I used the RAPTOR algorithm to search public transportation schedules.
 
-# frontend/
-npm test
-npm run lint && npx prettier --check src && npm run build
-```
+Public transit introduces constraints that a simple shortest-path calculation doesn't capture easily. A route depends on departure times, transfer opportunities, service calendars, and how many connections someone is willing to make.
 
-285 backend and 70 frontend tests pass. They need no network, credentials or CTA data. API documentation is at <http://localhost:8000/docs> while the server runs.
+RAPTOR organizes the search into rounds based on the number of rides taken.
 
-### Settings
+#### Shift optimization
 
-All are optional.
+Choosing the highest-paying shift first can prevent someone from accepting two other shifts that would earn them more.
 
-| File | For | Copy from |
-|---|---|---|
-| `frontend/.env.local` | Development | [`frontend/.env.example`](frontend/.env.example) |
-| `.env` | Docker | [`.env.example`](.env.example) |
+The optimizer uses dynamic programming to compare compatible combinations of shifts while accounting for existing commitments and transportation constraints.
 
-The examples describe every setting. Names that start with `VITE_` end up in the pages and are public. Never put a secret there.
+For smaller schedules, its results are tested against exhaustive combinations to check correctness.
 
-### Calendar integration
+#### Financial calculations
 
-`.ics` files work without any setup. Reading Google Calendar or Outlook directly needs a client ID that you create yourself:
+Earnings are calculated using Python's `Decimal` and whole minutes.
 
-| | State | Setup |
-|---|---|---|
-| Google Calendar | Built. Tested against simulated replies. The real sign-in page was reached, but no real calendar has been read | [Guide](docs/google-calendar.md) |
-| Outlook | Built. Tested against simulated replies only | [Guide](docs/calendar-sync.md#2-microsoft-outlook) |
-| WhenToWork | Would arrive through its export to Google Calendar. Not tried | [Guide](docs/google-calendar.md#whentowork) |
+This keeps calculations consistent when combining multiple jobs, different hourly rates, unpaid breaks, and pay periods.
 
-Access is read-only. ShiftRun never asks for an employer or WhenToWork password.
+#### Transit data ingestion
+
+The CTA schedule contains millions of individual stop times.
+
+Instead of updating the active database directly, ShiftRun builds and validates a replacement database before switching over.
+
+If an import fails, the previous schedule remains available.
+
+#### Data ownership
+
+I wanted someone to be able to use ShiftRun without creating another account or handing over their entire work history.
+
+The default configuration stores the user's plan in their browser. The backend processes scheduling requests without permanently storing the plan.
+
+The tradeoff is that users need to manage their own backups.
+
+[Read the architecture documentation](docs/architecture.md) ·
+[Explore the algorithms](docs/algorithms.md)
+
+---
+
+## Testing and performance
+
+The most important part of this project is whether someone can trust the answers it gives them.
+
+A schedule that incorrectly tells someone they can make it to work is worse than having no recommendation at all.
+
+The test suite covers scheduling, financial calculations, transit routing, calendar imports, and optimization.
+
+| Test suite | Passing tests |
+|---|---:|
+| Backend | 285 |
+| Frontend | 70 |
+| **Total** | **355** |
+
+Additional verification includes:
+
+- Comparing optimization results against brute-force calculations.
+- Checking transit results against published CTA timetables.
+- Testing overnight shifts and daylight saving transitions.
+- Testing calendar updates, cancellations, and duplicate prevention.
+- Checking keyboard navigation and responsive layouts.
 
 ### Performance
 
-On an Apple M1 laptop with 8 GB of memory and the full CTA schedule: a typical trip takes 0.14 s (slowest of 60: 0.34 s), checking a new week 0.98 s,
-and choosing among 21 offers 0.73 s. Repeat it with `backend/benchmarks.py`; the [method and all results](docs/verification.md#speed) are documented.
+Measured using the full CTA schedule on an Apple M1 laptop with 8 GB of memory.
 
-## Privacy and security
+| Operation | Execution time |
+|---|---:|
+| Typical transit search | 140 ms |
+| Weekly schedule evaluation | 980 ms |
+| Optimization across 21 shift offers | 730 ms |
 
-- No accounts, analytics or adverts. Wages, places and shifts are stored only in your browser, unencrypted.
-- Google sign-ins stay in the page's memory. They are never saved or put in a backup.
-- The access log is off, and errors never repeat what was typed.
-- An optional service can read calendars while the app is closed. It is off by default, and stores calendar data encrypted.
-- Use HTTPS for anything beyond your own computer.
+[Full verification and benchmark methodology](docs/verification.md)
 
-More: [privacy review](docs/privacy-and-accessibility.md), [security policy](SECURITY.md).
+### Running tests
 
-## Known limitations
+**Backend**
 
-- Published schedules, not live arrivals. Delays, cancellations and closed elevators are not known. Do not rely on it alone for the last ride home.
-- Pay is before tax, without overtime rates, tips or deductions.
-- Travel times are estimates. Walks between stops are straight lines. Walking, cycling and driving use the times you enter. A fare is one price per trip.
-- No offline mode. Your schedule stays in the browser, but answers need the server.
-- Calendars sync only while ShiftRun is open, unless the optional service runs, and not between devices.
-- CTA only. Metra and Pace are not included.
-- One browser. Clearing it deletes the plan unless you downloaded a backup.
-- Not tested on a real phone or by a screen reader user.
+```bash
+cd backend
 
-The [full list](docs/verification.md#known-limits) has the details.
+.venv/bin/pytest
+.venv/bin/mypy
+.venv/bin/ruff check .
+```
+
+**Frontend**
+
+```bash
+cd frontend
+
+npm test
+npm run lint
+npm run build
+```
+
+---
+
+## Calendar integrations
+
+ShiftRun supports importing schedules from external calendars.
+
+| Integration | Current status |
+|---|---|
+| ICS file import | Available |
+| Google Calendar | Implemented, real-account testing pending |
+| Microsoft Outlook | Implemented, real-account testing pending |
+| WhenToWork | Through Google Calendar export, verification pending |
+| Background synchronization | Optional, disabled by default |
+
+Calendar integrations use read-only permissions.
+
+[Google Calendar setup](docs/google-calendar.md) ·
+[Calendar synchronization](docs/calendar-sync.md)
+
+---
+
+## What I learned
+
+Building ShiftRun gave me an opportunity to work on several problems outside traditional web development.
+
+- Designing algorithms around real-world scheduling constraints.
+- Working with large public transportation datasets.
+- Understanding time zones and daylight saving transitions.
+- Comparing optimization algorithms against exhaustive search.
+- Handling financial calculations without floating-point inaccuracies.
+- Designing systems that can recover from failed data imports.
+- Thinking about accessibility and privacy early in product development.
+
+The biggest lesson for me was how quickly a seemingly simple question like "Can I take this shift?" becomes a complex engineering problem once you account for everything that happens before and after it.
+
+---
+
+## Current limitations
+
+ShiftRun is currently a locally runnable beta candidate.
+
+- Transit routing uses published schedules rather than live arrivals.
+- Public transportation coverage is currently limited to the CTA.
+- Earnings exclude taxes, overtime premiums, tips, and deductions.
+- Walking, cycling, and driving times rely on estimates or user input.
+- Real-account calendar synchronization still requires validation.
+- Plans are stored in a single browser unless manually backed up.
+- Real-device and screen reader testing remain outstanding.
+
+Check live transit conditions before relying on a last-ride recommendation.
 
 ## Roadmap
 
-1. Finish the test with a real Google account
-2. Host it, and hold a [supervised beta](docs/beta-plan.md)
-3. Live CTA arrivals and alerts, which need a key from CTA
-4. Overtime rules
-5. Metra and Pace
+- [x] Multi-job scheduling
+- [x] Schedule conflict detection
+- [x] CTA transit routing
+- [x] Last ride home calculations
+- [x] Earnings and transportation expense calculations
+- [x] Shift optimization
+- [x] Calendar import functionality
+- [x] Docker support
+- [ ] Complete real-account calendar testing
+- [ ] Public deployment and user testing
+- [ ] Live CTA arrivals and service alerts
+- [ ] Overtime calculations
+- [ ] Metra and Pace integration
+- [ ] Automatic walking, cycling, and driving estimates
+
+---
 
 ## Documentation
 
-| | |
+| Resource | Description |
 |---|---|
-| [Architecture](docs/architecture.md) | Parts, data models, communication, failure handling, decisions |
-| [Algorithms](docs/algorithms.md) | Each method, its cost and its limits |
-| [Verification](docs/verification.md) | What was tested, against what, and what was not |
-| [Deployment](docs/deployment.md) | Hosts, steps, settings, monitoring, going back |
-| [Calendar sync](docs/calendar-sync.md), [Google setup](docs/google-calendar.md) | Connecting calendars |
-| [Privacy and accessibility](docs/privacy-and-accessibility.md) | What is stored where; what was checked |
-| [Beta plan](docs/beta-plan.md), [tester guide](docs/beta-guide.md) | Testing with people |
-| [Study guide](docs/study-guide.md) | The core components, with exercises |
-| [Changelog](CHANGELOG.md) | By version |
+| [Architecture](docs/architecture.md) | System design and component interactions |
+| [Algorithms](docs/algorithms.md) | Implementation details and complexity analysis |
+| [Verification](docs/verification.md) | Testing methodology and performance results |
+| [Deployment](docs/deployment.md) | Deployment and infrastructure |
+| [Calendar synchronization](docs/calendar-sync.md) | External calendar integration |
+| [Privacy and accessibility](docs/privacy-and-accessibility.md) | Data handling and accessibility |
+| [Engineering study guide](docs/study-guide.md) | Core engineering concepts and exercises |
+| [Changelog](CHANGELOG.md) | Release history |
 
 ## Contributing
 
-Bug reports are welcome, especially wrong trips, wrong pay and confusing words. See [CONTRIBUTING.md](CONTRIBUTING.md).
+If you work multiple jobs, rely on public transportation, or have experienced a scheduling problem that ShiftRun doesn't account for, I would genuinely like to hear about it.
+
+Bug reports, suggestions, and contributions are welcome.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## Data and licensing
 
-Data provided by Chicago Transit Authority, used under its [Developer License Agreement](https://www.transitchicago.com/developers/terms/). ShiftRun is
-not affiliated with or endorsed by CTA. Fonts and libraries by others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Transit data provided by the Chicago Transit Authority under its [Developer License Agreement](https://www.transitchicago.com/developers/terms/).
 
-**No licence has been chosen for ShiftRun's own code yet.** Until there is one, all rights are reserved: you may read it here, but not reuse it.
+ShiftRun is independently developed and is not affiliated with or endorsed by the CTA.
+
+See [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+No license has been selected for ShiftRun's source code yet. All rights reserved.
+
+---
+
+## 100 Days of Intentional Engineering
+
+**Day 1 of 100**
+
+I started this challenge to become a better software engineer, understand problems outside my own field, and build things that people actually have a reason to use.
+
+ShiftRun started with a problem I could relate to personally.
+
+I'm interested in seeing how it holds up when other people use it.
+
+**Built by [Perci Wolday](https://github.com/PerciErmiasWolday) · Chicago, IL**
