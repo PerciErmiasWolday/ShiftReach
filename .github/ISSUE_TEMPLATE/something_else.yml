@@ -1,0 +1,15 @@
+name: Something broke or is confusing
+description: An error, a page that does not work, or words that make no sense
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Please leave out real names, pay, addresses and calendars."
+  - type: textarea
+    id: happened
+    attributes:
+      label: What were you doing, and what happened?
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Browser and device, and the version from the Help page

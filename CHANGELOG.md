@@ -21,12 +21,14 @@ The first version meant for other people to use.
 - **Optional calendar service.** Checks calendars on the server while ShiftRun is closed. Off unless set up.
 - **Shifts re-created under a new id** by a scheduling site keep their pay, role and notes.
 - **Refusing a change is remembered.** Before, an unticked change came back at every import.
+- **Disconnecting and connecting a calendar again** finds the shifts that were kept, instead of overwriting pay and notes.
+- **The sample week is complete without the CTA schedule**, so the app can be tried straight after cloning.
 - **Deployment.** Ready for Fly.io, or any server with Docker and a domain name.
 
 ## Before
 
-0.2 and 0.3 were never tagged: planning several jobs, calendar import, pay, optimizer, what-ifs, step-free trips, and the
-readiness audit in [docs/audit.md](docs/audit.md).
+0.2 and 0.3 were never tagged: planning several jobs, calendar import, pay, optimizer, what-ifs, step-free trips, and an
+audit against independent programs ([results](docs/verification.md)).
 
 ## 0.1.0
 

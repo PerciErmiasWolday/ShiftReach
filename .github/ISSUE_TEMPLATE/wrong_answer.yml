@@ -1,0 +1,30 @@
+name: Wrong answer
+description: A trip, pay, conflict or suggestion that is not right
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Please use made-up names and pay, and stops instead of addresses."
+  - type: dropdown
+    id: about
+    attributes:
+      label: What is wrong?
+      options: [A trip or the last ride home, Pay, A conflict that is missing or wrong, Suggested shifts, An imported calendar]
+    validations: { required: true }
+  - type: textarea
+    id: entered
+    attributes:
+      label: What did you enter?
+      description: Stops, date and times, or shift times and hourly rate.
+    validations: { required: true }
+  - type: textarea
+    id: shown
+    attributes:
+      label: What did ShiftRun show, and what is right?
+      description: How do you know? For example CTA's timetable, or a calculation by hand.
+    validations: { required: true }
+  - type: input
+    id: schedule
+    attributes:
+      label: Version and schedule
+      description: "Both are on the Help page. For a trip, the schedule dates matter."
