@@ -37,7 +37,8 @@ A student has four jobs and three classes. On paper the week works: 32 paid hour
 - **Travel costs time and money.** After 8 paid trips and 7 hours on the way, the week pays $652.50, or $16.68 for each hour given to it.
 - **Two more shifts are on offer.** One fits and adds $92.00. The other overlaps a class, so ShiftRun says to leave it.
 
-This is the sample week in the app, which you can open without entering anything.
+This is the sample week in the app, which you can open without entering anything. The figures are for January 11 to 17, 2027, on the real CTA schedule.
+Without that schedule the sample uses made-up travel times, so travel comes out slightly different.
 
 ## What it does
 

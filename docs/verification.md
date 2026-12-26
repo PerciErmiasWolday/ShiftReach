@@ -124,6 +124,7 @@ cd backend
 .venv/bin/python benchmarks.py          # about a minute; fails if a limit is exceeded
 ```
 
+Those numbers are from a quiet laptop. With other programs busy, the same run took about 1.6 times as long.
 Stops and times come from a fixed random seed, so runs are comparable. The CTA schedule changes about monthly, which shifts results a
 little. A small shared server is slower than this laptop; **that has not been measured**.
 
