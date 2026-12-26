@@ -24,7 +24,7 @@
 
 ## The idea
 
-As a college student balancing multiple jobs and classes in Chicago, I often find myself switching between my work schedules, Google Calendar, and transit apps just to figure out what my week looks like.
+As a college student balancing on campus jobs and classes in Chicago, I often find myself switching between my work schedules, Google Calendar, and transit apps just to figure out what my week looks like.
 
 Sometimes the hardest part of accepting a shift is figuring out whether I can actually make it there.
 
