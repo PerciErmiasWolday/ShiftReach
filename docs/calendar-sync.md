@@ -146,7 +146,8 @@ Use a spare calendar called "ShiftRun test". Do it once for each provider and ea
 | Server way: close ShiftRun, move the shift, wait 20 minutes, open it | The change is there without a click |
 | Take the permission back in your Google or Microsoft account | "The sign-in has ended", and your shifts stay |
 | Sign in again | Goes on with the same calendar, nothing doubled |
-| Disconnect, keep the shifts | They stay as your own |
+| Disconnect, keep the shifts | They stay as your own, and nothing is read any more |
+| Move one in Google, connect the same calendar again | It is recognised, with its pay and notes, and ShiftRun asks which time to keep |
 
 For Outlook, check two things the documentation leaves open: that a repeating event keeps its dates apart, and that notices
 arrive (a change shows within a few minutes on an https address).

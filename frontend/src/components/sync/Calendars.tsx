@@ -174,7 +174,7 @@ function CalendarRow({ calendar }: { calendar: Calendar }) {
         <p className="mt-3">
           ShiftRun stops reading it
           {onServer && ', and its server deletes the sign-in and events it holds'}. What happens to
-          the shifts that came from it?
+          the shifts that came from it? Kept shifts are recognised if you connect it again.
         </p>
         {provider && (
           <p className="mt-3 text-soft">

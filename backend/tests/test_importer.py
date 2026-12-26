@@ -216,6 +216,25 @@ def test_cancelled_is_offered_for_removal_and_absent_is_only_reported() -> None:
     assert states(preview(ics(SERIES), mine)).count("missing") == 1
 
 
+def test_connecting_again_finds_the_shifts_that_were_kept() -> None:
+    """Disconnecting makes shifts the user's own. They used to be overwritten, notes and all."""
+    kept = edit(imported(SHIFT), source=None, notes="Bring keys", hourly_override="25")
+    again = kept | {"calendars": []}  # disconnected, so no answers are remembered either
+
+    (same,) = preview(ics(SHIFT), again)["changes"]
+    assert same["state"] == "unchanged" and same["existing_id"] == kept["commitments"][0]["id"]
+    assert same["commitment"]["source"]["uid"] == "s1"
+
+    (moved,) = preview(ics(MOVED), again)["changes"]
+    assert moved["state"] == "both_changed"
+    assert moved["notes"] == ["In ShiftRun it is Tue Jan 5, 4:00 PM to 8:00 PM."]
+    assert (moved["commitment"]["start"], moved["keep"]["start"]) == ("17:00:00", "16:00:00")
+    for choice in (same["commitment"], moved["commitment"], moved["keep"]):
+        assert (choice["notes"], choice["hourly_override"]) == ("Bring keys", "25")
+    followed = again | {"commitments": [same["commitment"]]}
+    assert states(preview(ics(MOVED), followed)) == ["changed"]
+
+
 def test_shift_typed_in_earlier_is_a_possible_duplicate() -> None:
     typed = {"id": "m", "kind": "shift", "date": "2027-01-05", "start": "16:00", "end": "20:00",
              "employer_id": "gym", "role_id": "sup"}  # fmt: skip

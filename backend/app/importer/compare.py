@@ -61,7 +61,14 @@ def compare(
         if c.source and c.source.calendar_id == calendar.id
     }
     declined = set(calendar.declined)
-    _find_recreated(imported, events, declined, first, last, complete=complete)
+    # Came from this calendar once and became the user's own: disconnected, or kept when cancelled.
+    # A new import would get the same id and overwrite it.
+    unlinked = {c.id: c for c in plan.commitments if c.source is None}
+    own = {
+        e.key: unlinked[i] for e in events
+        if (i := _id_for(calendar, e)) in unlinked and e.key not in imported
+    }  # fmt: skip
+    _find_recreated(imported, events, declined | own.keys(), first, last, complete=complete)
     twins = _Twins(plan, calendar, first, last)
     changes: dict[str, Change] = {}
     for event in events:
@@ -85,6 +92,8 @@ def compare(
             )
         elif mine:
             _follow(change, event, mine)
+        elif event.key in own:
+            _link_again(change, event, own[event.key], calendar)
         elif event.key in declined:
             _classify(change, event, plan, calendar)
             change.state = "declined"
@@ -203,6 +212,28 @@ def _follow(change: Change, event: CalendarEvent, mine: Commitment) -> None:
         )
 
 
+def _link_again(change: Change, event: CalendarEvent, mine: Commitment, calendar: Calendar) -> None:
+    """Follow the event again with everything the user set. What the calendar said before is
+    forgotten, so if the times differ nobody knows who moved it, and the user chooses."""
+    now = _snapshot(event, calendar.id)
+    change.existing_id = mine.id
+    linked = mine.model_copy(update={"source": now})
+    change.commitment = linked
+    if (mine.date, mine.start, mine.end) == (now.date, now.start, now.end):
+        change.state = "unchanged"
+        return
+    change.state, change.keep = "both_changed", linked
+    change.commitment = linked.model_copy(
+        update={"date": now.date, "start": now.start, "end": now.end}
+    )
+    change.notes.append(f"In ShiftRun it is {_when((mine.date, mine.start, mine.end))}.")
+
+
+def _id_for(calendar: Calendar, event: CalendarEvent) -> str:
+    """The same event always gets the same id, so importing twice cannot add it twice."""
+    return hashlib.sha256(f"{calendar.id}|{event.key}".encode()).hexdigest()[:32]
+
+
 def _when(times: tuple[date, time, time]) -> str:
     day, start, end = times
     return f"{day:%a %b} {day.day}, {_ampm(start)} to {_ampm(end)}"
@@ -230,8 +261,7 @@ def _classify(change: Change, event: CalendarEvent, plan: Plan, calendar: Calend
     assert event.start and event.end
     shift = rule.kind == "shift"
     change.commitment = Commitment(
-        # The same event always gets the same id, so importing twice cannot add it twice.
-        id=hashlib.sha256(f"{calendar.id}|{event.key}".encode()).hexdigest()[:32],
+        id=_id_for(calendar, event),
         kind=rule.kind,
         title="" if shift else event.title[:120],
         date=event.day,
