@@ -1,6 +1,6 @@
 # What works, and how we know
 
-State of version 0.4.0-beta.1 on December 25, 2026. This page exists so that nobody has to guess what "works" means.
+State of version 0.4.0-beta.1 on December 26, 2026. This page exists so that nobody has to guess what "works" means.
 
 - [Status by feature](#status-by-feature)
 - [Outside services](#outside-services)

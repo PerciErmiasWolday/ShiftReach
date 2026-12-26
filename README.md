@@ -1,14 +1,12 @@
 # ShiftRun
 
-ShiftRun helps people working multiple jobs determine whether they can realistically complete their schedules, travel between
-commitments, get home after work and understand what they will earn after transportation costs.
+![The train from ShiftRun's start page pulling in to an elevated platform where someone is waiting](docs/images/train.gif)
 
-![A week in ShiftRun: four jobs and three classes, with clashes listed above the calendar](docs/images/schedule.png)
+ShiftRun checks whether a week of several jobs and classes can really be done: if there is time to get from one to the next, if there
+is still a ride home after closing, and what is left of the pay once travel is counted.
 
-*Every screenshot shows made-up sample data.*
-
-**Status: beta candidate, 0.4.0-beta.1.** It runs on your computer and is not hosted anywhere. It is not production-ready. Calendar sync has not
-been tested with a real Google or Microsoft account. [What was tested, and how](docs/verification.md)
+This is a beta, 0.4.0-beta.1. It runs on your own computer and is not hosted anywhere. Calendar sync has not been tested with a real
+Google or Microsoft account yet. [What was tested, and how](docs/verification.md)
 
 [Quick start](#quick-start) ·
 [How it works](#how-it-works) ·
@@ -16,51 +14,50 @@ been tested with a real Google or Microsoft account. [What was tested, and how](
 [Limits](#known-limitations) ·
 [Documentation](#documentation)
 
-## The problem
+## Why I built this
 
-A calendar shows that one shift ends at 3:00 and a class starts at 3:45. It does not show that the trip takes 50 minutes. It does not
-show that the last bus leaves before closing time, or that a $16 shift across town pays less per hour than it seems.
+I'm a college student in Chicago, and I balance multiple jobs with my classes. A calendar can show me that one shift ends at 3:00 and a
+class starts at 3:45. It can't tell me that the trip takes 50 minutes, that the last train leaves before we finish closing, or that a
+shift across town pays less per hour than it looks once the ride is counted.
 
-People with one job rarely have to think about this. People with three do it in their heads every week, from several scheduling apps,
-and find out they were wrong at the bus stop.
+So I built something that checks the whole week against the CTA schedule. It is for students and hourly workers with more than one job
+who get around by bus and train.
 
-**Who it is for:** students and hourly workers with more than one job, who get around by public transit. The transit data covers the
-Chicago Transit Authority (CTA).
+![A week in ShiftRun: four jobs and three classes, with clashes listed above the calendar](docs/images/schedule.png)
 
-### An example
+*Every screenshot shows the made-up sample week that comes with the app, not my own schedule.*
 
-A student has four jobs and three classes. On paper the week works: 32 paid hours, $672.50 before tax. ShiftRun finds what the calendar hides:
+## What it finds
 
-- **Thursday does not work.** The internship downtown ends at 3:00 and the seminar starts at 3:45, but the trip takes 50 minutes: 5 minutes short.
-  $168.00 of the week's pay depends on sorting that out.
-- **Monday is tight.** From the library to the recreation center there are 5 minutes to spare.
-- **Travel costs time and money.** After 8 paid trips and 7 hours on the way, the week pays $652.50, or $16.68 for each hour given to it.
-- **Two more shifts are on offer.** One fits and adds $92.00. The other overlaps a class, so ShiftRun says to leave it.
+The sample week has four jobs and three classes. On paper it works: 32 paid hours, $672.50 before tax. ShiftRun points out what the
+calendar hides:
 
-This is the sample week in the app, which you can open without entering anything. The figures are for January 11 to 17, 2027, on the real CTA schedule.
-Without that schedule the sample uses made-up travel times, so travel comes out slightly different.
+- On Thursday the internship ends at 3:00 and the seminar starts at 3:45, but the trip takes 50 minutes. That is 5 minutes short,
+  and $168.00 of the week's pay depends on sorting it out.
+- On Monday there are only 5 minutes to spare between the library and the recreation center.
+- After $20.00 in fares and 7 hours of travel, the week pays $652.50, or $16.68 for each hour given to it.
+- Two more shifts are on offer. One fits and adds $92.00. The other overlaps a class.
 
-## What it does
-
-| | |
-|---|---|
-| **Schedule** | Shifts, classes and appointments from every job in one week or month, including repeating and overnight ones |
-| **Conflicts** | Overlaps, and gaps too short to close up, travel and get ready, with how many minutes are missing |
-| **Commute** | Trips on the CTA schedule with up to three changes, leaving at or arriving by a time, optionally step-free |
-| **Last ride home** | The last ride after a shift, and how late you can stay before there is none |
-| **Earnings** | Pay by day, week, month, job and role, with rates that change on a date, and what is left after travel |
-| **Choosing shifts** | Which offered shifts to take for the most pay, the best pay per hour, a target, or a favourite job |
-| **What if** | Try a change before making it |
-| **Hours and pay stubs** | Record what you worked and compare it with what you were paid |
-| **Calendars** | Import an `.ics` file. Google Calendar and Outlook need your own credentials ([status](#calendar-integration)) |
+These figures are for January 11 to 17, 2027, on the real CTA schedule. Without that schedule the sample uses made-up travel times,
+so travel comes out slightly different.
 
 | Which shifts to take | How late can I stay? |
 |---|---|
 | ![Optimizer result: take the Recreation Center shift, leave the Internship shift because it overlaps a class](docs/images/optimize.png) | ![Ride home result with the last train and a slider for staying late](docs/images/ride-home.png) |
 
+It can also:
+
+- plan any CTA trip with up to three changes, optionally step-free
+- show pay by day, week, month, job and role, including rates that change on a date
+- try a change before you make it, such as finishing late
+- compare the hours you worked with your pay stub
+- import shifts from an `.ics` file ([Google Calendar and Outlook](#calendar-integration) need your own client ID)
+
+![Earnings: pay for the week, what is left after travel, and pay by job and day](docs/images/earnings.png)
+
 ![Overview, schedule and earnings on a phone](docs/images/mobile.png)
 
-More: [overview](docs/images/overview.png) · [jobs](docs/images/jobs.png) · [earnings](docs/images/earnings.png) · [calendar import](docs/images/import.png)
+More screenshots: [start page](docs/images/welcome.png) · [overview](docs/images/overview.png) · [jobs](docs/images/jobs.png) · [calendar import](docs/images/import.png)
 
 ## Quick start
 
@@ -83,7 +80,7 @@ npm ci
 npm run dev                                    # http://localhost:5173
 ```
 
-Open <http://localhost:5173> and choose to look around a sample week. The app marks sample weeks and the made-up network as made up.
+Open <http://localhost:5173> and press **Look around a sample week**.
 
 (The project began as ShiftReach. The repository and the `SHIFTREACH_` settings keep that name.)
 
@@ -119,7 +116,7 @@ flowchart LR
 
 The schedule you type in stays in your browser. Each question sends it to the server, which answers and forgets it. The rules for pay, travel and conflicts exist once, in Python.
 
-**Decisions worth knowing about**
+The main decisions, and what they cost:
 
 | Decision | Instead of | Why, and the price |
 |---|---|---|
@@ -193,13 +190,13 @@ More: [privacy review](docs/privacy-and-accessibility.md), [security policy](SEC
 
 ## Known limitations
 
-- **Published schedules, not live arrivals.** Delays, cancellations and closed elevators are not known. Do not rely on it alone for the last ride home.
-- **Pay is before tax**, without overtime rates, tips or deductions.
-- **Travel times are estimates.** Walks between stops are straight lines. Walking, cycling and driving use the times you enter. A fare is one price per trip.
-- **No offline mode.** Your schedule stays in the browser, but answers need the server.
-- **Calendars sync only while ShiftRun is open**, unless the optional service runs, and not between devices.
-- **CTA only.** Metra and Pace are not included.
-- **One browser.** Clearing it deletes the plan unless you downloaded a backup.
+- Published schedules, not live arrivals. Delays, cancellations and closed elevators are not known. Do not rely on it alone for the last ride home.
+- Pay is before tax, without overtime rates, tips or deductions.
+- Travel times are estimates. Walks between stops are straight lines. Walking, cycling and driving use the times you enter. A fare is one price per trip.
+- No offline mode. Your schedule stays in the browser, but answers need the server.
+- Calendars sync only while ShiftRun is open, unless the optional service runs, and not between devices.
+- CTA only. Metra and Pace are not included.
+- One browser. Clearing it deletes the plan unless you downloaded a backup.
 - Not tested on a real phone or by a screen reader user.
 
 The [full list](docs/verification.md#known-limits) has the details.
@@ -228,7 +225,7 @@ The [full list](docs/verification.md#known-limits) has the details.
 
 ## Contributing
 
-Bug reports are welcome, above all wrong trips, wrong pay and confusing words. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports are welcome, especially wrong trips, wrong pay and confusing words. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Data and licensing
 
