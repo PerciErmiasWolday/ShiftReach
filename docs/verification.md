@@ -98,7 +98,7 @@ Also: lost network, expired sign-in, two calendars, an overnight shift, an unpai
 | Automatic accessibility scan (axe), 1280 and 360 px wide | No violations |
 
 They need no network, accounts or CTA data: a small made-up transit network stands in. The same commands run in
-[GitHub Actions](../.github/workflows/ci.yml), which **has not run on GitHub yet**.
+[GitHub Actions](../.github/workflows/ci.yml) on every push to `main` and every pull request.
 
 ## Speed
 

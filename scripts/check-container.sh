@@ -6,7 +6,8 @@ set -eu
 kind="${1:-app}"
 name="shiftrun-check-$$"
 port="${PORT:-8099}"
-trap 'docker rm -f "$name" >/dev/null 2>&1; docker volume rm "$name" "$name-sync" >/dev/null 2>&1' EXIT
+trap 'docker rm -f "$name" >/dev/null 2>&1; docker volume rm "$name" "$name-sync" >/dev/null 2>&1 || true' EXIT
+# "|| true": only "app" has the second volume, and dash would report a passed check as failed.
 
 docker volume create "$name" >/dev/null
 if [ "$kind" = single ]; then
