@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="#the-idea">The idea</a> ·
-  <a href="#demo">Demo</a> ·
+  <a href="#[demo](https://shiftrun.perciwolday2.workers.dev)">Demo</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#under-the-hood">Architecture</a> ·
   <a href="#what-i-learned">What I learned</a>
