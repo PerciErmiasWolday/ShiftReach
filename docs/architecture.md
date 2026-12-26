@@ -198,13 +198,13 @@ sequenceDiagram
   E->>G: read events, with a token kept in memory only
   alt sign-in ended, or no network
     G-->>E: error
-    E->>S: nothing changes; show the reason and the last good time
-  else
+    E->>S: nothing changes, only show the reason and the last good time
+  else it worked
     G-->>E: events
     E->>A: events + plan
     A-->>E: new, changed, both changed, removed, duplicate …
     E->>E: plan edited meanwhile? ask again
-    E->>S: apply only what the user allowed; save history for undo
+    E->>S: apply only what the user allowed, save history for undo
     E-->>E: everything else waits for the user
   end
 ```
