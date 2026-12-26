@@ -25,7 +25,7 @@ import {
   type Feed,
 } from './sources'
 
-export const EVERY = 5 * 60_000
+const EVERY = 5 * 60_000
 const LONGEST_PAUSE = 60 * 60_000
 const LOOK = 30_000
 const NOTE = 'sync'
@@ -73,7 +73,7 @@ function setStatus(id: string, status: Status | null) {
 const feeds = new Map<string, Feed>()
 export const lastFeed = (id: string) => feeds.get(id)
 
-export const needsAnswer = (c: Change, passed: string[] = []) =>
+const needsAnswer = (c: Change, passed: string[] = []) =>
   c.state === 'needs_answer'
     ? !passed.includes(c.title)
     : c.state === 'new' ||

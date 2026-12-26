@@ -30,7 +30,7 @@ export const syncWindow = () => {
 }
 
 /** The person has to sign in before this calendar can be read again. */
-export class SignInFirst extends Error {}
+class SignInFirst extends Error {}
 export const needsSignIn = (error: unknown) =>
   error instanceof SignInFirst ||
   error instanceof SignInExpired ||

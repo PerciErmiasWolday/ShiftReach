@@ -16,9 +16,9 @@ from app.errors import AppError
 
 DATA_DIR = Path(os.environ.get("SHIFTREACH_DATA_DIR", Path(__file__).parents[2] / "data"))
 
+logger = logging.getLogger(__name__)
 
 # Raise this when SCHEMA changes, so that an older file asks to be re-imported.
-logger = logging.getLogger(__name__)
 SCHEMA_VERSION = 3
 
 
