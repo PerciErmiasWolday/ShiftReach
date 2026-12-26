@@ -39,7 +39,7 @@ export function WeekGrid({
               }`}
             >
               <h3>
-                <span className="block font-display text-xl font-black leading-tight">
+                <span className="block whitespace-nowrap font-display text-xl font-black leading-tight">
                   {dateLabel(date)}
                 </span>
                 <span className="text-sm">
@@ -48,7 +48,7 @@ export function WeekGrid({
               </h3>
               <button
                 type="button"
-                className="btn-icon -mr-1 h-8 w-8"
+                className="btn-icon -mr-1.5 h-8 w-7"
                 aria-label={`Add on ${dateLabel(date, 0, 'long')}`}
                 onClick={() => onAdd(date)}
               >
