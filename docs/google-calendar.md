@@ -3,8 +3,10 @@
 This is for calendars read **in the browser**. For Outlook, and for calendars checked while ShiftRun is closed, do this
 first and then see [calendar-sync.md](calendar-sync.md).
 
-The code is finished and was tested in a browser against simulated replies that follow Google's documentation. It has
-**not been run against a real Google account**: that needs a client ID only you can create. It takes about 15 minutes.
+**State:** Google's real sign-in page opens and asks for the two read-only permissions. **No real calendar has been read
+yet.** Reading, comparing and updating were tested against simulated replies that follow Google's documentation.
+
+You need a client ID, which takes about 15 minutes.
 
 You will not be asked for a password, and nothing secret goes into the project.
 

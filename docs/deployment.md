@@ -9,6 +9,8 @@
 - [Going back to an earlier version](#going-back-to-an-earlier-version)
 - [Settings](#settings)
 
+How the parts fit together: [architecture.md](architecture.md#deployment).
+
 ## What it needs
 
 Measured on December 25, 2026 with the full CTA schedule.
@@ -103,7 +105,7 @@ For any Linux server with Docker, 1 GB of memory and a domain name that points t
    ```
 
 2. Open ports 80 and 443 only, plus SSH for yourself. Turn on automatic security updates.
-3. Copy the project there and create a file called `.env` next to `compose.yaml` (git ignores it):
+3. Copy the project there. Copy `.env.example` to `.env` (git ignores it) and fill in at least:
 
    ```
    SHIFTRUN_DOMAIN=shiftrun.example.com
@@ -181,10 +183,13 @@ Two things to know first:
 | `SHIFTREACH_VISITOR_HEADER` | Running | None | The header in which your proxy puts the visitor's address. **Set it only behind that proxy**, or visitors can fake it |
 | `REFRESH_HOURS` | Running, `single` image | 24 | Hours between looks for a new schedule. 0 turns it off |
 | `VITE_FEEDBACK_TO` | Building | Empty | Email address or https form for reports. Public |
-| `VITE_GOOGLE_CLIENT_ID` | Building | Empty | Turns on Google Calendar. Public by design |
+| `VITE_GOOGLE_CLIENT_ID`, `VITE_MICROSOFT_CLIENT_ID` | Building | Empty | Turn on Google Calendar and Outlook. Public by design |
 
-A number that makes no sense stops the server with a message. **There are no secrets**: no accounts, no keys, no
-stored sign-ins.
+A number that makes no sense stops the server with a message.
+
+**Secrets.** None by default. Only the optional calendar service has some: `SHIFTREACH_SYNC_KEY` and the two
+`…_CLIENT_SECRET` settings. They and the rest of its settings are described in [calendar-sync.md](calendar-sync.md#3-turn-it-on).
+Every setting is also listed in [`.env.example`](../.env.example).
 
 Fixed limits: 8 MB for a request, 20 seconds to send it, and 10,000 occurrences, clashes or trips in one answer.
 

@@ -1,8 +1,8 @@
 # Keeping calendars up to date
 
 **What is true today:** everything below is built and passes its tests against *simulated* Google and Microsoft
-accounts. It has **not** been connected to a real one. That needs credentials only you can create, and the
-[test with a real account](#test-it-with-a-real-account) comes before anyone relies on it.
+accounts. **No real calendar has been read yet**; only Google's real sign-in page was reached. Do the
+[test with a real account](#test-it-with-a-real-account) before anyone relies on it.
 
 ShiftRun only reads. It never asks for a WhenToWork or employer password, and cannot change a calendar.
 
