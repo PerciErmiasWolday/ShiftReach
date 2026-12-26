@@ -49,7 +49,7 @@ export function ChangesPage() {
             {c.name}: {calendars[c.id]?.waiting}{' '}
             {calendars[c.id]?.waiting === 1 ? 'change' : 'changes'} to look at
           </h2>
-          <p>Your schedule stays as it is until you decide.</p>
+
           <button
             type="button"
             className="btn-small mt-3"
@@ -64,8 +64,7 @@ export function ChangesPage() {
       <h2 className="subhead mt-12 border-b-8 border-ink pb-3">What changed</h2>
       {!history.length && (
         <p className="mt-4">
-          Nothing yet. When a connected calendar adds, moves or cancels a shift, it is written down
-          here.{' '}
+          Nothing yet.{' '}
           <Link to="/import" className="text-link">
             Connect a calendar
           </Link>

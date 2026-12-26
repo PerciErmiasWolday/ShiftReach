@@ -9,7 +9,7 @@ interface Step {
   done: boolean
   to: string
   title: string
-  why: string
+  why?: string
 }
 
 const steps = (plan: Plan): Step[] => [
@@ -17,7 +17,6 @@ const steps = (plan: Plan): Step[] => [
     done: plan.employers.length > 0,
     to: '/jobs',
     title: 'Add a job and its hourly pay',
-    why: 'Pay is worked out from this.',
   },
   {
     done:
@@ -25,7 +24,7 @@ const steps = (plan: Plan): Step[] => [
       (plan.travel_times.length > 0 || plan.locations.filter((l) => l.place_id).length > 1),
     to: '/jobs#places',
     title: 'Say where you live and work',
-    why: 'Pick the nearest stop for each, and travel is checked against the CTA schedule. Or enter your own time.',
+    why: 'Pick the nearest stop for each.',
   },
   {
     done: plan.commitments.some((c) => c.kind === 'shift'),
@@ -37,7 +36,6 @@ const steps = (plan: Plan): Step[] => [
     done: plan.employers.length > 1 || plan.commitments.some((c) => c.kind === 'class'),
     to: '/schedule',
     title: 'Add your classes, or another job',
-    why: 'Now ShiftRun can find what clashes.',
   },
   {
     done: Boolean(lastCopy()?.copied),
@@ -94,7 +92,7 @@ export function GetStarted() {
                   <Link to={step.to} className="text-link inline-block py-0.5">
                     {step.title}
                   </Link>
-                  <span className="block">{step.why}</span>
+                  {step.why && <span className="block">{step.why}</span>}
                 </>
               )}
             </span>

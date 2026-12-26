@@ -170,8 +170,9 @@ test('asks for a stop instead of submitting without one', async () => {
 
 test('says how late you can leave and labels made-up data', async () => {
   await openExample()
-  expect(await screen.findByText(/up to 25 min later than planned/)).toHaveTextContent('11:40 PM')
-  expect(screen.getByText(/Demo network: these stops and times are made up/)).toBeInTheDocument()
+  expect(await screen.findByText(/You can stay up to 25 min longer/)).toBeVisible()
+  expect(screen.getByText('Last ride that fits').parentElement).toHaveTextContent('11:40 PM')
+  expect(screen.getByText(/Demo: these stops and times are made up/)).toBeInTheDocument()
 })
 
 test('moving the slider past the cutoff shows no ride, without a new request', async () => {
@@ -189,7 +190,7 @@ test('an unchecked transfer is not reported as "no way home"', async () => {
   reply.body = { ...answer, status: 'UNSUPPORTED_ROUTING', scenarios: [], rides: [], problem: null }
   await openExample()
   await screen.findByRole('heading', { level: 1, name: /needs a transfer/ })
-  expect(screen.getByText(/there may well be a way home/)).toBeInTheDocument()
+  expect(screen.getByText(/There may be a way home/)).toBeInTheDocument()
 })
 
 test('a schedule outage is shown as an outage', async () => {

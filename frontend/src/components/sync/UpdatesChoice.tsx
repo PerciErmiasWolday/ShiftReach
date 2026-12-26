@@ -14,7 +14,7 @@ export function UpdatesChoice({
   onChange: (value: Updates) => void
 }) {
   const group = useId()
-  const option = (own: Updates, title: string, hint: string) => (
+  const option = (own: Updates, title: string, hint?: string) => (
     <RadioOption
       group={group}
       title={title}
@@ -26,12 +26,8 @@ export function UpdatesChoice({
   return (
     <fieldset>
       <legend className="font-semibold">When {name} changes</legend>
-      {option('review', 'Show me first', 'Nothing in your schedule changes until you save it.')}
-      {option(
-        'auto',
-        'Update my schedule',
-        'You are still asked about new titles, possible duplicates, shifts you changed yourself, and when most shifts vanish at once.',
-      )}
+      {option('review', 'Show me first')}
+      {option('auto', 'Update my schedule', 'You are still asked when it is not clear.')}
     </fieldset>
   )
 }

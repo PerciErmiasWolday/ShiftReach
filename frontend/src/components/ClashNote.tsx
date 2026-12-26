@@ -5,7 +5,6 @@ import type { Tally } from '../planner/types'
 export const ClashNote = ({ clashing }: { clashing: Tally }) =>
   clashing.minutes > 0 && (
     <p className="mt-3 font-medium">
-      {money(clashing.gross)} of this pay is from shifts that clash, so you may not be able to earn
-      all of it.
+      {money(clashing.gross)} of your planned pay is from shifts that clash.
     </p>
   )

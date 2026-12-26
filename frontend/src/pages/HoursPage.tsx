@@ -32,10 +32,6 @@ export function HoursPage({ week }: { week: Week }) {
       <div className="page max-w-4xl">
         <title>Hours and pay stubs | ShiftRun</title>
         <h1 className="headline text-5xl">Hours you worked</h1>
-        <p className="mt-4 max-w-2xl leading-relaxed">
-          Record what really happened, then compare it with your pay stub. Your planned schedule is
-          left as it was.
-        </p>
         <div className="mt-4">
           <WeekNav {...week} />
         </div>

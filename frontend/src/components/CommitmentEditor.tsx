@@ -107,9 +107,7 @@ export function CommitmentEditor({
       <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {c.source && (
-            <p className="bg-sky-pale px-3 py-2 text-sm">
-              Imported as “{c.source.title}”. Your changes here are kept when you import again.
-            </p>
+            <p className="bg-sky-pale px-3 py-2 text-sm">From your calendar: “{c.source.title}”</p>
           )}
           <fieldset>
             <legend className="mb-1.5 font-semibold">What is it?</legend>
@@ -290,11 +288,7 @@ export function CommitmentEditor({
           {isShift && (
             <Field
               label="Status"
-              hint={
-                c.status === 'confirmed'
-                  ? undefined
-                  : 'Kept out of your projected pay until you confirm it.'
-              }
+              hint={c.status === 'confirmed' ? undefined : 'Not counted in your pay yet.'}
             >
               <select
                 className="field"
@@ -325,10 +319,7 @@ export function CommitmentEditor({
             </summary>
             <div className="space-y-4 pt-3">
               {isShift && (
-                <Field
-                  label="Different pay for this shift"
-                  hint="Leave empty to use the job’s usual rate."
-                >
+                <Field label="Different pay for this shift" hint="Leave empty for the usual rate.">
                   <MoneyInput
                     value={c.hourly_override ?? ''}
                     placeholder={role && rateOn(role, c.date)?.hourly}

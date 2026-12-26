@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { checkRideHome, type RideHome, type RideHomeRequest } from '../api'
 import { OvertimeExplorer } from '../components/OvertimeExplorer'
-import { clock, dateLabel, day, duration } from '../format'
+import { clock, dateLabel, duration } from '../format'
 import { noteCount } from '../testNotes'
 import type { RideState } from './HomePage'
 
@@ -49,7 +49,7 @@ function Results({ state }: { state: RideState }) {
         {data.feed.is_synthetic && (
           <p className="on-ink">
             <span className="wrap block py-3 font-medium">
-              Demo network: these stops and times are made up, not real service.
+              Demo: these stops and times are made up.
             </span>
           </p>
         )}
@@ -70,7 +70,7 @@ function Results({ state }: { state: RideState }) {
       </header>
       <div className="wrap">
         {data.scenarios.length > 0 && <OvertimeExplorer data={data} request={request} />}
-        <Assumptions data={data} request={request} />
+        <Notes data={data} />
       </div>
     </>
   )
@@ -125,21 +125,14 @@ function KeyTimes({ data }: { data: RideHome }) {
 /** The one paragraph that matters most. Every number comes from the API's reply. */
 function explain(data: RideHome, request: RideHomeRequest): string {
   if (data.status === 'UNSUPPORTED_ROUTING')
-    return (
-      'No single bus or train goes from your work stop to your home stop on any day in this ' +
-      'schedule. You asked for direct rides only, so there may well be a way home with a ' +
-      'change. Change your answers to allow one.'
-    )
+    return 'There may be a way home with a change. Change your answers to allow one.'
   if (data.status === 'OUTSIDE_DATA_COVERAGE')
-    return (
-      `The loaded schedule covers ${dateLabel(data.feed.valid_from)} to ` +
-      `${dateLabel(data.feed.valid_until)}. Pick a day in that range.`
-    )
+    return `Pick a day from ${dateLabel(data.feed.valid_from)} to ${dateLabel(data.feed.valid_until)}.`
 
   const { problem } = data
   const after = () => {
     if (!problem?.next_departure || problem.next_wait_minutes === null)
-      return 'No other ride leaves in the following 12 hours.'
+      return 'No other ride leaves in the next 12 hours.'
     const next = clock(problem.next_departure)
     if (problem.code === 'MAXIMUM_COMMUTE_EXCEEDED')
       return `The next one leaves at ${next}, but gets you home past your ${duration(request.max_commute_minutes)} trip limit.`
@@ -154,49 +147,27 @@ function explain(data: RideHome, request: RideHomeRequest): string {
     return `You would reach the stop at ${clock(problem.reaches_stop)}.${missed} ${after()}`
   }
   if (data.reached_horizon)
-    return (
-      `Rides keep running all through the ${duration(data.checked_delay_minutes)} after ` +
-      'your shift that we checked, so staying late should not strand you.'
-    )
-  const last = data.last_ride === null ? undefined : data.rides[data.last_ride]
+    return `Rides keep running for at least ${duration(data.checked_delay_minutes)} after your shift.`
+  // KeyTimes above has the times. What it cannot show is that there is no next ride.
   const slack =
     data.max_delay_minutes === 0
       ? 'You need to leave on time.'
-      : `You can leave work up to ${duration(data.max_delay_minutes)} later than planned and still get a ride.`
-  return `${slack} The last one that fits leaves at ${last ? clock(last.departure) : ''}. ${after()}`
+      : `You can stay up to ${duration(data.max_delay_minutes)} longer.`
+  return problem?.next_departure ? slack : `${slack} ${after()}`
 }
 
-function Assumptions({ data, request }: { data: RideHome; request: RideHomeRequest }) {
+function Notes({ data }: { data: RideHome }) {
   return (
-    <section className="mt-16 max-w-3xl leading-relaxed">
-      <h2 className="subhead">What this is based on</h2>
-      <ul className="mt-4 list-[square] space-y-1.5 pl-5">
-        <li>
-          Your answers: shift ends {day(data.shift_end)} at {clock(data.shift_end)},{' '}
-          {request.closing_minutes} min closing up, {request.walk_to_stop_minutes} min walk to the
-          stop, {request.boarding_buffer_minutes} min to spare before boarding, and{' '}
-          {request.walk_home_minutes} min walk home.
-        </li>
-        <li>
-          The published schedule, imported {day(data.feed.retrieved_at)}. It is not live: rides can
-          run late or be cancelled.
-        </li>
-        <li>
-          {request.max_transfers
-            ? `Direct rides first. Where those leave a gap, trips with up to ${request.max_transfers} ${request.max_transfers === 1 ? 'change' : 'changes'} are used, with at least 2 min for each change. Walks between stops are estimates.`
-            : 'Direct rides only.'}
-        </li>
-        {!data.feed.is_current && (
-          <li className="font-medium text-signal">
-            The loaded schedule does not cover today, so it may be out of date.
-          </li>
-        )}
-        {data.notes.map((note) => (
-          <li key={note} className="font-medium">
-            {note}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="mt-10 max-w-3xl space-y-1.5">
+      {!data.feed.is_current && (
+        <p className="font-medium text-signal">The schedule may be out of date.</p>
+      )}
+      {data.notes.map((note) => (
+        <p key={note} className="font-medium">
+          {note}
+        </p>
+      ))}
+      <p className="text-soft">Scheduled times, not live.</p>
+    </div>
   )
 }

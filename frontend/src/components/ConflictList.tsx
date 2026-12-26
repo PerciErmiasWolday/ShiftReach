@@ -55,9 +55,7 @@ function ConflictRow({
   const from = plan.locations.find((l) => l.id === c.from_location)?.name
   const parts = [
     c.closing_minutes > 0 && `${duration(c.closing_minutes)} closing up`,
-    c.travel_minutes !== null &&
-      c.travel_minutes > 0 &&
-      `${duration(c.travel_minutes)} travel (your estimate)`,
+    c.travel_minutes !== null && c.travel_minutes > 0 && `${duration(c.travel_minutes)} travel`,
     c.preparation_minutes > 0 && `${duration(c.preparation_minutes)} to be early`,
   ].filter(Boolean)
   return (
@@ -67,8 +65,7 @@ function ConflictRow({
         <p className="font-semibold">{c.summary}</p>
         {c.source === 'schedule' && c.leave_by && c.free_from && (
           <p className="text-[0.9375rem]">
-            To be on time by bus or train, leave {from} by {clock(c.leave_by)}. You are free at{' '}
-            {clock(c.free_from)}.
+            Leave {from} by {clock(c.leave_by)}. You are free at {clock(c.free_from)}.
           </p>
         )}
         {c.source !== 'schedule' &&
@@ -76,8 +73,7 @@ function ConflictRow({
           parts.length > 0 &&
           c.required_minutes !== null && (
             <p className="text-[0.9375rem]">
-              You need {duration(c.required_minutes)}: {parts.join(', ')}. You have{' '}
-              {duration(Math.max(0, c.available_minutes))}.
+              You need {parts.join(' + ')}. You have {duration(Math.max(0, c.available_minutes))}.
             </p>
           )}
         <p className="text-[0.9375rem] text-soft">{c.suggestions.join(' Or: ')}</p>

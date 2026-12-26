@@ -22,27 +22,27 @@ const SECTIONS: { state: Change['state']; title: string; hint?: string }[] = [
   {
     state: 'changed',
     title: 'Changed in the calendar',
-    hint: 'Your pay, role and notes stay. Unticked: keep your time.',
+    hint: 'Untick to keep your time.',
   },
   {
     state: 'both_changed',
     title: 'Changed in both places',
-    hint: 'Ticked: use the calendar’s time. Unticked: keep yours.',
+    hint: 'Tick to use the calendar’s time.',
   },
   {
     state: 'removed',
     title: 'No longer in the calendar',
-    hint: 'Ticked ones will be deleted. Unticked ones stay, as your own.',
+    hint: 'Ticked ones are deleted.',
   },
   {
     state: 'duplicate',
     title: 'Maybe already here',
-    hint: 'Left out unless you tick them, so nothing is paid twice.',
+    hint: 'Tick to add anyway.',
   },
   {
     state: 'missing',
     title: 'Not in this file',
-    hint: 'The file may cover only part of your calendar. Tick the ones to delete.',
+    hint: 'Tick the ones to delete.',
   },
 ]
 
@@ -92,17 +92,13 @@ function Choose({ onChoose }: { onChoose: (source: Source) => void }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed">
-        Bring in shifts and classes from another calendar. You see every change first, and nothing
-        is added until you say so.
-      </p>
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed">Nothing is added until you save.</p>
       <section className="mt-8 border-t-8 border-ink pt-5" aria-labelledby="from-file">
         <h2 id="from-file" className="subhead">
           From a file
         </h2>
         <p className="mt-3 max-w-2xl leading-relaxed">
-          Google Calendar, Outlook, Apple Calendar and many scheduling sites can export an .ics
-          file. Import a newer copy later, and only what changed is updated.
+          Most calendars and scheduling sites can export an .ics file.
         </p>
         <button type="button" className="btn mt-4" onClick={() => input.current?.click()}>
           Choose an .ics file
@@ -131,8 +127,7 @@ function Choose({ onChoose }: { onChoose: (source: Source) => void }) {
       <Connect provider="google" onChoose={onChoose} />
       <Connect provider="outlook" onChoose={onChoose} />
       <p className="mt-10 max-w-2xl leading-relaxed text-soft">
-        WhenToWork shifts can come in through Google Calendar, if you turn on WhenToWork’s own
-        export to it. ShiftRun never asks for your WhenToWork password.
+        WhenToWork: turn on its export to Google Calendar, then bring that calendar in here.
       </p>
     </>
   )
@@ -225,13 +220,13 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
         </button>
       </div>
       <p className="text-soft">
-        The next six months, {data.changes.length} {data.changes.length === 1 ? 'event' : 'events'}.
+        {data.changes.length} {data.changes.length === 1 ? 'event' : 'events'}.
         {inState('unchanged').length > 0 && ` ${inState('unchanged').length} already up to date.`}
-        {data.unreadable > 0 && ` ${data.unreadable} could not be read and were left out.`}
+        {data.unreadable > 0 && ` ${data.unreadable} could not be read.`}
       </p>
       {is_sample && (
         <p className="mt-3 bg-sky-pale px-4 py-3">
-          You are looking at the sample week. Clear it first if you want only your own shifts.
+          This is the sample week. Clear it first if you want only your own shifts.
         </p>
       )}
 
@@ -240,9 +235,7 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
           <h3 id="answers" className="font-display text-2xl font-black">
             What are these?
           </h3>
-          <p className="mb-3 text-soft">
-            Answer once. ShiftRun remembers it for this calendar. Unanswered ones are not added.
-          </p>
+          <p className="mb-3 text-soft">Unanswered ones are not added.</p>
           <ul className="space-y-3">
             {unanswered.map(([title, changes]) => (
               <li key={title}>
@@ -362,7 +355,7 @@ function Review({ source, onBack }: { source: Source; onBack: () => void }) {
             {count ? `Save ${count} ${count === 1 ? 'change' : 'changes'}` : 'Save without changes'}
           </button>
           <span role="status" className="text-soft">
-            {preview.isFetching ? 'Checking…' : 'You can undo this.'}
+            {preview.isFetching && 'Checking…'}
           </span>
         </div>
       )}

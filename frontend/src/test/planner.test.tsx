@@ -392,6 +392,6 @@ test('a goal is not called reached when shifts that clash are counted', () => {
     more_work: [],
   }
   render(<GoalProgress goal={goal} result={result} />)
-  expect(screen.queryByText('Your confirmed shifts reach it.')).toBeNull()
-  expect(screen.getByText(/from shifts that clash, so sort those out first/)).toBeInTheDocument()
+  expect(screen.queryByText('You reach it.')).toBeNull()
+  expect(screen.getByText(/if you could work every shift/)).toBeInTheDocument()
 })

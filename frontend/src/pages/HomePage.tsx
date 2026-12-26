@@ -48,13 +48,12 @@ export function HomePage() {
             Can you get home after your shift?
           </h1>
           <p className="mt-4 max-w-md text-lg leading-snug md:max-w-none md:text-xl">
-            See the last ride that works, and exactly how late you can leave before you miss it.
+            See the last ride that works and how late you can leave.
           </p>
         </div>
         <TrainScene className="-ml-36 mt-4 block h-52 w-[calc(100%+9rem)] max-w-none md:ml-0 md:mt-0 md:h-auto md:w-full" />
       </section>
       <RideForm />
-      <Explainer />
     </>
   )
 }
@@ -197,9 +196,7 @@ function RideForm() {
       )}
 
       <details className="mt-4">
-        <summary className="w-fit cursor-pointer py-2 font-semibold">
-          Closing time, walking, waiting and changes
-        </summary>
+        <summary className="w-fit cursor-pointer py-2 font-semibold">More options</summary>
         <div className="grid gap-6 border-l-8 border-sky py-2 pl-5 sm:grid-cols-2 lg:grid-cols-3">
           {PREFERENCES.map(([key, label, min, max]) => (
             <label key={key} className="flex flex-col justify-between gap-1.5 text-sm">
@@ -248,40 +245,3 @@ const StationMark = () => (
     className="absolute left-0 top-0 h-6 w-6 rounded-full border-[6px] border-ink bg-white"
   />
 )
-
-function Explainer() {
-  const items = [
-    [
-      'The whole evening, not just the timetable',
-      'Closing up, the walk to the stop, the wait and the walk home are all counted.',
-    ],
-    [
-      'What staying late does',
-      'Every minute of overtime up to four hours is checked against the schedule.',
-    ],
-    [
-      'Nights, weekends and holidays',
-      'After midnight, a ride can belong to either day’s schedule. Both are checked, along with holiday changes.',
-    ],
-  ]
-  return (
-    <section className="wrap mt-20">
-      <h2 className="subhead border-b-8 border-ink pb-3">What gets checked</h2>
-      <dl>
-        {items.map(([title, text]) => (
-          <div
-            key={title}
-            className="grid gap-x-10 gap-y-1 border-b-2 border-ink py-5 md:grid-cols-[1fr_1.4fr]"
-          >
-            <dt className="text-lg font-semibold">{title}</dt>
-            <dd className="max-w-2xl leading-relaxed">{text}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-5 max-w-2xl leading-relaxed text-soft">
-        Results come from the agency’s published schedule. A scheduled ride can still run late or be
-        cancelled, so check for alerts before you travel.
-      </p>
-    </section>
-  )
-}

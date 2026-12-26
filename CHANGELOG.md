@@ -23,6 +23,8 @@ The first version meant for other people to use.
 - **Refusing a change is remembered.** Before, an unticked change came back at every import.
 - **Disconnecting and connecting a calendar again** finds the shifts that were kept, instead of overwriting pay and notes.
 - **The sample week is complete without the CTA schedule**, so the app can be tried straight after cloning.
+- **Fewer words.** Every page keeps only what is needed to use it. The page on how ShiftRun works is gone; the method is in
+  [docs/algorithms.md](docs/algorithms.md).
 - **Deployment.** Ready for Fly.io, or any server with Docker and a domain name.
 
 ## Before

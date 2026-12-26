@@ -1,6 +1,6 @@
 import { useId } from 'react'
 
-/** A radio button with a sentence on what choosing it means. */
+/** A radio button and, if needed, what choosing it means. */
 export function RadioOption({
   group,
   title,
@@ -10,7 +10,7 @@ export function RadioOption({
 }: {
   group: string
   title: string
-  hint: string
+  hint?: string
   checked: boolean
   onChoose: () => void
 }) {
@@ -22,7 +22,7 @@ export function RadioOption({
         id={id}
         name={group}
         className="mt-1 h-5 w-5 shrink-0 accent-ink"
-        aria-describedby={`${id}-hint`}
+        aria-describedby={hint && `${id}-hint`}
         checked={checked}
         onChange={onChoose}
       />
@@ -30,9 +30,11 @@ export function RadioOption({
         <label htmlFor={id} className="cursor-pointer font-semibold">
           {title}
         </label>
-        <p id={`${id}-hint`} className="text-soft">
-          {hint}
-        </p>
+        {hint && (
+          <p id={`${id}-hint`} className="text-soft">
+            {hint}
+          </p>
+        )}
       </div>
     </div>
   )

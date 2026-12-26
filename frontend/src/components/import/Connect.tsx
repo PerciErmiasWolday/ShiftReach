@@ -24,30 +24,21 @@ export function Connect({
   const onServer = service.data?.providers.includes(serverName(provider)) ?? false
   const [picked, setPicked] = useState<Where>('browser')
   const where: Where = !here ? 'server' : onServer ? picked : 'browser'
+  if (!here && !onServer) return null // not set up on this copy; a file still works
   return (
     <section className="mt-10 border-t-8 border-ink pt-5" aria-labelledby={id}>
       <h2 id={id} className="subhead">
         From {name}
       </h2>
-      {!here && !onServer ? (
-        <p className="mt-3 max-w-2xl leading-relaxed">
-          Not available on this copy of ShiftRun yet. Until it is, export your calendar as an .ics
-          file and choose it above.
-        </p>
-      ) : (
-        <div className="mt-3 max-w-2xl">
-          <p className="leading-relaxed">
-            Connect once and ShiftRun looks for changes by itself. It can only read: it never
-            changes your calendar.
-          </p>
-          {onServer && <WhereChoice here={here} value={where} onChange={setPicked} />}
-          {where === 'server' ? (
-            <OnServer provider={provider} />
-          ) : (
-            <Here provider={provider} onChoose={onChoose} />
-          )}
-        </div>
-      )}
+      <div className="mt-3 max-w-2xl">
+        <p className="leading-relaxed">ShiftRun can only read your calendar, not change it.</p>
+        {onServer && <WhereChoice here={here} value={where} onChange={setPicked} />}
+        {where === 'server' ? (
+          <OnServer provider={provider} />
+        ) : (
+          <Here provider={provider} onChoose={onChoose} />
+        )}
+      </div>
     </section>
   )
 }
@@ -78,12 +69,12 @@ function WhereChoice({
         option(
           'browser',
           'In this browser',
-          'Checked while ShiftRun is open. You sign in again each time you open it, and with Google about every hour. ShiftRun’s server keeps nothing.',
+          'Checked while ShiftRun is open. You sign in each time.',
         )}
       {option(
         'server',
         'On ShiftRun’s server',
-        'Checked day and night, and you sign in once. The server keeps your sign-in and this calendar’s titles, places and times, encrypted, until you disconnect. It does not get your jobs, pay or notes.',
+        'Always checked. The server keeps your sign-in and this calendar, encrypted, until you disconnect.',
       )}
     </fieldset>
   )

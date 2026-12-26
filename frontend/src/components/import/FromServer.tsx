@@ -50,9 +50,7 @@ export function FromServer({
     <section className="mt-6 max-w-2xl" aria-label="Choose a calendar">
       {offered.data && mine ? (
         <>
-          <p className="text-lg leading-relaxed">
-            Which calendar has your shifts? ShiftRun’s server reads only the ones you choose.
-          </p>
+          <p className="text-lg leading-relaxed">Which calendar has your shifts?</p>
           <CalendarList
             calendars={offered.data}
             known={(id) => plan.calendars.some((k) => k.id === planId(mine.provider, id))}

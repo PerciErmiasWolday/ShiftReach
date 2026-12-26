@@ -40,10 +40,7 @@ export function WhatIfPage({ week }: { week: Week }) {
       <div className="page max-w-5xl">
         <title>What if | ShiftRun</title>
         <h1 className="headline text-5xl">What if…</h1>
-        <p className="mt-4 max-w-2xl leading-relaxed">
-          Try a change and see what it does to your week. Nothing here is saved, and your real
-          schedule stays as it is.
-        </p>
+        <p className="mt-4 max-w-2xl leading-relaxed">Nothing here is saved.</p>
         <div className="mt-4">
           <WeekNav
             start={week.start}

@@ -11,11 +11,11 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { getFeed } from './api'
 import { ErrorScreen } from './components/ErrorScreen'
 import type { Week } from './components/WeekNav'
-import { chicagoToday, dateLabel, weekStart } from './format'
+import { chicagoToday, weekStart } from './format'
 import { ChangesPage } from './pages/ChangesPage'
 import { EarningsPage } from './pages/EarningsPage'
 import { HelpPage } from './pages/HelpPage'
@@ -23,7 +23,7 @@ import { HomePage } from './pages/HomePage'
 import { HoursPage } from './pages/HoursPage'
 import { ImportPage } from './pages/ImportPage'
 import { JobsPage } from './pages/JobsPage'
-import { MethodologyPage } from './pages/MethodologyPage'
+
 import { OptimizePage } from './pages/OptimizePage'
 import { OverviewPage } from './pages/OverviewPage'
 import { ResultsPage } from './pages/ResultsPage'
@@ -55,7 +55,7 @@ const TABS: { to: string; label: string; icon: LucideIcon; also?: string[] }[] =
     to: '/commute',
     label: 'Commute',
     icon: TrainFront,
-    also: ['/trip', '/results', '/how-it-works'],
+    also: ['/trip', '/results'],
   },
   { to: '/earnings', label: 'Earnings', icon: Wallet, also: ['/hours'] },
   { to: '/optimize', label: 'Optimize', icon: Scale, also: ['/what-if'] },
@@ -64,8 +64,8 @@ const SIDE: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/help', label: 'Help', icon: CircleHelp },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
-/** Pages that show CTA rides, which must credit the agency. */
-const TRANSIT_PAGES = ['/', '/schedule', '/commute', '/trip', '/results', '/how-it-works']
+/** Pages that show rides. The results page has its own warning. CTA is credited under Help. */
+const TRANSIT_PAGES = ['/', '/schedule', '/commute', '/trip']
 
 export function App() {
   const { pathname, hash } = useLocation()
@@ -165,7 +165,7 @@ export function App() {
               <Route path="/commute" element={<HomePage />} />
               <Route path="/trip" element={<TripPage />} />
               <Route path="/results" element={<ResultsPage />} />
-              <Route path="/how-it-works" element={<MethodologyPage />} />
+              <Route path="/how-it-works" element={<Navigate to="/help" replace />} />
               <Route
                 path="*"
                 element={
@@ -194,9 +194,7 @@ function Notices() {
     <section aria-label="Notices">
       {!isPrivateConnection() && (
         <p className="bg-lamp px-5 py-3 font-medium md:px-10">
-          This address does not start with https, so others on your network could read your schedule
-          and pay. Google Calendar and Outlook will not work here either. Use ShiftRun’s https
-          address.
+          This page is not on https, so others on your network could read your schedule.
         </p>
       )}
       {trouble && (
@@ -204,7 +202,7 @@ function Notices() {
           role="alert"
           className="flex flex-wrap items-center gap-x-5 bg-signal px-5 py-1 font-medium text-white md:px-10"
         >
-          Something on this page did not work. Check your last change before you go on.
+          Something did not work. Check your last change.
           <Link to="/help#report" state={{ from: pathname }} className="text-link min-h-11 py-2.5">
             Report it
           </Link>
@@ -220,7 +218,7 @@ function Notices() {
       )}
       {is_sample && (
         <p className="flex flex-wrap items-center gap-x-5 border-b-2 border-ink px-5 py-1 md:px-10">
-          This is a made-up sample week. Change anything you like.
+          This is a made-up sample week.
           <button type="button" className="text-link min-h-11" onClick={clearPlan}>
             Clear it and start mine
           </button>
@@ -243,27 +241,15 @@ function Notices() {
   )
 }
 
+/** Only when the rides shown could mislead. */
 function Footer() {
   const { data: feed } = useQuery({ queryKey: ['feed'], queryFn: getFeed })
+  if (!feed || (!feed.is_synthetic && feed.is_current)) return null
   return (
-    <footer className="border-t-2 border-ink">
-      <div className="wrap flex flex-wrap justify-between gap-x-10 gap-y-5 py-7 text-sm leading-relaxed">
-        <Link to="/how-it-works" className="text-link py-1">
-          How ride checks work
-        </Link>
-        <p className="max-w-xl">
-          {feed?.is_synthetic && 'Showing a made-up demo network, not real service. '}
-          {feed && !feed.is_synthetic && `Data provided by ${feed.agency_name}. `}
-          {feed &&
-            `Schedule covers ${dateLabel(feed.valid_from)} to ${dateLabel(feed.valid_until)}. `}
-          {feed && !feed.is_current && !feed.is_synthetic && (
-            <strong className="font-semibold text-signal">
-              It is out of date, so today’s rides cannot be checked.{' '}
-            </strong>
-          )}
-          ShiftRun is independent and not affiliated with any transit agency.
-        </p>
-      </div>
+    <footer className="wrap border-t-2 border-ink py-5 font-medium">
+      {feed.is_synthetic
+        ? 'These rides are made up, for a demo.'
+        : 'The transit schedule is out of date, so today’s rides cannot be checked.'}
     </footer>
   )
 }

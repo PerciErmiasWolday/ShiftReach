@@ -125,7 +125,7 @@ function CalendarRow({ calendar }: { calendar: Calendar }) {
       <p className="text-lg font-semibold">{calendar.name}</p>
       <p className="text-soft">
         {provider
-          ? `${PROVIDERS[provider].name}, read ${onServer ? 'on ShiftRun’s server, day and night' : 'in this browser, while ShiftRun is open'}. ${
+          ? `${PROVIDERS[provider].name}, ${onServer ? 'on ShiftRun’s server' : 'in this browser'}. ${
               status.ok_at ? `Last synced ${moment(status.ok_at)}.` : 'Not synced yet.'
             }`
           : `File${calendar.imported_at ? `, last imported ${moment(calendar.imported_at)}` : ''}.`}
@@ -171,14 +171,10 @@ function CalendarRow({ calendar }: { calendar: Calendar }) {
       </button>
       <dialog ref={ask} className="notice" aria-label={`Disconnect ${calendar.name}`}>
         <h3 className="font-display text-3xl font-black">Disconnect {calendar.name}?</h3>
-        <p className="mt-3">
-          ShiftRun stops reading it
-          {onServer && ', and its server deletes the sign-in and events it holds'}. What happens to
-          the shifts that came from it? Kept shifts are recognised if you connect it again.
-        </p>
+        <p className="mt-3">What should happen to its shifts?</p>
         {provider && (
           <p className="mt-3 text-soft">
-            To take the permission back as well, look for ShiftRun in{' '}
+            You can also remove ShiftRun in{' '}
             <a className="text-link" href={PERMISSIONS[provider]} target="_blank" rel="noreferrer">
               your {PROVIDERS[provider].account} account
             </a>

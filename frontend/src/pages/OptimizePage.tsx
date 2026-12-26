@@ -101,9 +101,7 @@ export function OptimizePage({ week }: { week: Week }) {
           )}
         </div>
         {priority === 'goal' && !question.target && (
-          <p className="mt-4 bg-lamp px-4 py-3">
-            Enter the amount you want to reach, such as 450.00. Until then this shows the most pay.
-          </p>
+          <p className="mt-4 bg-lamp px-4 py-3">Enter the amount you want to reach.</p>
         )}
         {result.error && (
           <div className="mt-6">
@@ -126,21 +124,17 @@ export function OptimizePage({ week }: { week: Week }) {
 }
 
 function Answer({ data, priority }: { data: Recommendation; priority: Priority }) {
-  const [best, ...others] = data.options
+  const [best] = data.options
   if (!best) return null
   if (!data.offers.length)
     return (
       <p className="mt-8 max-w-2xl text-lg leading-relaxed">
-        No optional shifts to decide on this week. Add the ones you have been offered, and ShiftRun
-        works out which go together. Your confirmed shifts and classes always stay.
+        No optional shifts this week. Add the ones you have been offered.
       </p>
     )
   const offer = (key: string) => data.offers.find((o) => o.key === key)
   const names = (keys: string[]) =>
     new Intl.ListFormat('en-US').format(keys.map((k) => offer(k)?.title ?? ''))
-  const single = data.best_single ? offer(data.best_single) : undefined
-  // Worth pointing out when the best-paid shift is not part of the answer.
-  const beatsSingle = single && best.take.length > 1 && !best.take.includes(single.key)
 
   const confirm = () =>
     update(
@@ -161,22 +155,17 @@ function Answer({ data, priority }: { data: Recommendation; priority: Priority }
           </h2>
           <p className="mt-3 text-lg">
             {best.take.length
-              ? `${moneyChange(best.added_gross)} before tax, for ${duration(best.added_minutes)} of work and ${durationChange(best.added_travel_minutes)} of travel.`
-              : 'What you already have does better on what you asked for, or nothing else fits.'}
-            {beatsSingle &&
-              ` ${single.title} pays the most for one shift, ${money(single.gross)}, but these together pay more.`}
+              ? `${moneyChange(best.added_gross)} before tax for ${duration(best.added_minutes)} of work and ${durationChange(best.added_travel_minutes)} of travel.`
+              : 'Nothing else fits, or does better.'}
+
             {data.target_reached === true &&
               (best.earnings.clashing.minutes
                 ? ' That would reach your amount, if you could work every shift.'
                 : ' That reaches your amount.')}
             {data.target_reached === false &&
-              ` Even so, the week comes to ${money(best.earnings.confirmed.gross)}, short of your amount.`}
+              ` The week comes to ${money(best.earnings.confirmed.gross)}, short of your amount.`}
           </p>
-          {!data.exact && (
-            <p className="mt-2 font-medium">
-              There are very many combinations this week, so a slightly better one may exist.
-            </p>
-          )}
+          {!data.exact && <p className="mt-2 font-medium">A slightly better choice may exist.</p>}
         </div>
         <div className="grid gap-x-10 gap-y-6 px-5 py-5 md:grid-cols-2">
           <div>
@@ -224,9 +213,7 @@ function Answer({ data, priority }: { data: Recommendation; priority: Priority }
             <button type="button" className="btn-small" onClick={confirm}>
               Mark as confirmed here
             </button>
-            <p className="text-soft">
-              This does not tell your employer. Accept the shifts there too.
-            </p>
+            <p className="text-soft">Tell your employer too.</p>
           </div>
         )}
       </section>
@@ -240,11 +227,6 @@ function Answer({ data, priority }: { data: Recommendation; priority: Priority }
       )}
       <ClashNote clashing={best.earnings.clashing} />
       <Options data={data} priority={priority} names={names} />
-      {others.length === 0 && (
-        <p className="mt-3 text-soft">
-          The same choice also comes out best for pay after travel and pay per hour.
-        </p>
-      )}
     </>
   )
 }

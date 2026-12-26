@@ -72,10 +72,7 @@ export function JobsPage() {
           ))}
         </ul>
       ) : (
-        <p className="mt-6 max-w-xl text-lg">
-          Add each place you work, with your hourly rate. You can have more than one role at the
-          same employer.
-        </p>
+        <p className="mt-6 max-w-xl text-lg">Add each place you work, with your hourly rate.</p>
       )}
       <Places />
       {editing && <JobEditor key={editing.id} job={editing} onClose={() => setEditing(null)} />}
@@ -94,10 +91,7 @@ function Places() {
       <h2 id="places" className="subhead border-b-8 border-ink pb-3">
         Places and travel
       </h2>
-      <p className="mt-4 max-w-2xl leading-relaxed">
-        Choose the nearest bus stop or train station for each place, and ShiftRun finds the trips
-        between them in the CTA schedule. Or enter your own time, which is always used instead.
-      </p>
+      <p className="mt-4 max-w-2xl leading-relaxed">Choose the nearest stop for each place.</p>
       <div className="mt-6 grid gap-x-14 gap-y-10 lg:grid-cols-2">
         <div className="space-y-5">
           <Field label="Where you live">
@@ -143,12 +137,11 @@ function Places() {
           </div>
         </div>
         {pairs.length > 0 && (
-          <div>
-            <h3 className="font-semibold">Your own travel times</h3>
-            <p className="text-sm text-soft">
-              Door to door, both ways. Leave empty to use the schedule. If you say how you go,
-              ShiftRun warns you when your car or bike would be somewhere else.
-            </p>
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">
+              Your own travel times
+            </summary>
+            <p className="text-sm text-soft">Leave empty to use the CTA schedule.</p>
             <ul>
               {pairs.map(([a, b]) => (
                 <li
@@ -201,7 +194,7 @@ function Places() {
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )}
       </div>
     </section>

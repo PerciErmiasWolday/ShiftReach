@@ -47,8 +47,7 @@ function Welcome() {
             All your jobs in one week that works.
           </h1>
           <p className="mt-4 max-w-2xl text-lg leading-snug md:text-xl">
-            Put your shifts and classes together. See what you will earn, what clashes, and whether
-            you can get from one to the next.
+            See what you will earn, what clashes, and whether you can get there in time.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link to="/jobs" className="btn">
@@ -74,17 +73,6 @@ function Welcome() {
         </div>
         <TrainScene className="-ml-36 mt-6 block h-52 w-[calc(100%+9rem)] max-w-none md:ml-0 md:h-auto md:w-full" />
       </section>
-      <div className="wrap pt-8">
-        <p className="max-w-2xl leading-relaxed">
-          There is no account. Your schedule is saved in this browser. It is sent to ShiftRun’s
-          server only to work out pay and clashes, and is not kept there.
-        </p>
-        <p className="mt-2">
-          <Link to="/help" className="text-link inline-block py-2">
-            How it works, and what it does not know
-          </Link>
-        </p>
-      </div>
     </>
   )
 }
@@ -143,7 +131,7 @@ function Dashboard({ week }: { week: Week }) {
                 ['Projected pay, before tax', money(pay.confirmed.gross)],
                 ['Paid hours', duration(pay.confirmed.minutes)],
                 [
-                  'If you also take the optional shifts that fit',
+                  'Optional shifts',
                   pay.optional.minutes
                     ? `+${money(pay.optional.gross)}`
                     : pay.optional_rivals
@@ -163,27 +151,11 @@ function Dashboard({ week }: { week: Week }) {
               ))}
             </dl>
             <ClashNote clashing={pay.clashing} />
-            {pay.optional_rivals > 0 && (
-              <p className="mt-3">
-                {pay.optional_rivals} optional shifts clash only with each other.{' '}
-                <Link to="/optimize" className="text-link">
-                  See which to take
-                </Link>
-              </p>
-            )}
             {goals.map(([goal, result]) => (
               <div key={goal.id} className="mt-5 max-w-2xl">
                 <GoalProgress goal={goal} result={result} />
               </div>
             ))}
-            <p className="mt-4 flex flex-wrap gap-x-6">
-              <button type="button" className="text-link min-h-11" onClick={goToWeek}>
-                Open the week
-              </button>
-              <Link to="/earnings" className="text-link py-2.5">
-                See pay by job
-              </Link>
-            </p>
           </section>
         )}
         {ahead.data && (
@@ -238,21 +210,21 @@ function Next({ data }: { data: Analysis }) {
       </h1>
       {trip?.leave_by && trip.minutes ? (
         <p className="mt-4 text-xl">
-          Leave {from} by <strong className="font-semibold">{clock(trip.leave_by)}</strong>. The
-          trip takes {duration(trip.minutes)}
+          Leave {from} by <strong className="font-semibold">{clock(trip.leave_by)}</strong>.{' '}
+          {duration(trip.minutes)}
           {trip.legs.length ? (
             <>
               {' '}
               by <RouteSummary legs={trip.legs} />.
             </>
           ) : (
-            ', by your estimate.'
+            '.'
           )}
         </p>
       ) : null}
       {clashes > 0 && (
         <p className="mt-3 text-xl">
-          {clashes} {clashes === 1 ? 'clash' : 'clashes'} to sort out in the next 7 days.{' '}
+          {clashes} {clashes === 1 ? 'clash' : 'clashes'} in the next 7 days.{' '}
           <Link to="/schedule" className="text-link">
             Open your schedule
           </Link>

@@ -1,6 +1,5 @@
 import { newId } from '../id'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { dateLabel, duration, money } from '../format'
 import { remove, saveGoal } from '../planner/edit'
 import { update, usePlanner } from '../planner/store'
@@ -35,23 +34,20 @@ export function GoalProgress({ goal, result }: { goal: Goal; result: Outlook['go
         <div className="h-full bg-ink" style={{ width: `${share}%` }} />
       </div>
       <p className="mt-2">
-        {money(result.projected)} planned from {dateLabel(result.first)} to {dateLabel(result.last)}
+        {money(result.projected)} planned
+        {goal.period === 'pay_period' &&
+          `, ${dateLabel(result.first)} to ${dateLabel(result.last)}`}
         .{' '}
         {reached ? (
           <strong className="font-semibold">
             {Number(result.clashing) > 0
               ? 'That would reach it, if you could work every shift.'
-              : 'Your confirmed shifts reach it.'}
+              : 'You reach it.'}
           </strong>
         ) : (
           <strong className="font-semibold">{money(result.remaining)} to go.</strong>
         )}
       </p>
-      {Number(result.clashing) > 0 && (
-        <p className="mt-1">
-          {money(result.clashing)} of it is from shifts that clash, so sort those out first.
-        </p>
-      )}
       {!reached && result.more_work.length > 0 && (
         <details>
           <summary className="w-fit cursor-pointer py-2">What that would take</summary>
@@ -67,18 +63,7 @@ export function GoalProgress({ goal, result }: { goal: Goal; result: Outlook['go
               )
             })}
           </ul>
-          <p className="mt-1 text-sm text-soft">
-            Hours needed, not hours on offer. ShiftRun does not know what your employers have.
-          </p>
         </details>
-      )}
-      {!reached && Number(result.optional) > 0 && (
-        <p className="mt-1">
-          Optional shifts that fit would add {money(result.optional)}.{' '}
-          <Link to="/optimize" className="text-link">
-            Choose shifts
-          </Link>
-        </p>
       )}
     </>
   )

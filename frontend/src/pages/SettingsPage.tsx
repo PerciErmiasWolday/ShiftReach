@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { Field, HoursInput, MinutesInput, MoneyInput } from '../components/Field'
 import { Calendars } from '../components/sync/Calendars'
 import { YourData } from '../components/YourData'
@@ -14,7 +13,7 @@ export function SettingsPage() {
       <title>Settings | ShiftRun</title>
       <h1 className="headline text-5xl">Settings</h1>
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
-        <Field label="Your week starts on" hint="Weekly pay is added up from this day.">
+        <Field label="Your week starts on">
           <select
             className="field"
             value={week_starts}
@@ -26,7 +25,7 @@ export function SettingsPage() {
             <option value="sunday">Sunday</option>
           </select>
         </Field>
-        <Field label="Time to spare between places" hint="Anything less is marked as tight.">
+        <Field label="Time to spare between places">
           <MinutesInput
             value={plan.settings.buffer_minutes}
             onChange={(minutes) =>
@@ -66,8 +65,7 @@ export function SettingsPage() {
             Only step-free bus and train trips
           </label>
           <p id="step-free-hint" className="text-sm text-soft">
-            Uses only stops and vehicles marked wheelchair accessible. It does not know when an
-            elevator is out of service.
+            Does not know when an elevator is out of service.
           </p>
         </div>
         <Field label="What one bus or train trip costs you" hint="Leave empty if you have a pass.">
@@ -77,7 +75,7 @@ export function SettingsPage() {
             onChange={(fare) => setting({ fare: /^\d{1,3}(\.\d{0,2})?$/.test(fare) ? fare : null })}
           />
         </Field>
-        <Field label="Most hours you want to work in a week" hint="Used when choosing shifts.">
+        <Field label="Most hours you want to work in a week">
           <HoursInput
             max={168}
             value={plan.settings.max_week_minutes}
@@ -92,19 +90,10 @@ export function SettingsPage() {
           />
         </Field>
       </div>
-      <p className="mt-4 max-w-2xl text-soft">
-        The hours limit is your own. ShiftRun does not know the rules of your visa, school or
-        employer, and does not check them.
-      </p>
 
       <Calendars />
 
       <YourData />
-      <p className="mt-14">
-        <Link to="/help" className="text-link py-1">
-          Help, limits and reporting a problem
-        </Link>
-      </p>
     </div>
   )
 }

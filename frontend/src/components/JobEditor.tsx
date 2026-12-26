@@ -51,7 +51,7 @@ export function JobEditor({ job, onClose }: { job: Employer; onClose: () => void
               onChange={(event) => setE({ ...e, name: event.target.value })}
             />
           </Field>
-          <Field label="Usual workplace" hint="Used to check the travel between your commitments.">
+          <Field label="Usual workplace">
             <PlaceSelect
               value={e.location_id}
               onChange={(location_id) => setE((old) => ({ ...old, location_id }))}

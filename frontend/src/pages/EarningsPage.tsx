@@ -67,7 +67,7 @@ export function EarningsPage({ week }: { week: Week }) {
               {money(pay.confirmed.gross)}
             </p>
             <p className="mt-2 text-lg">
-              {duration(pay.confirmed.minutes)} of paid work in {pay.confirmed_shifts} confirmed{' '}
+              {duration(pay.confirmed.minutes)} in {pay.confirmed_shifts}{' '}
               {pay.confirmed_shifts === 1 ? 'shift' : 'shifts'}.
             </p>
             <AfterTravel pay={pay} />
@@ -79,37 +79,26 @@ export function EarningsPage({ week }: { week: Week }) {
               )}
               {pay.clashing.minutes > 0 && (
                 <li className="bg-sky-pale px-4 py-3">
-                  <strong className="font-semibold">{money(pay.clashing.gross)}</strong> of this
-                  comes from shifts that clash with something else, so you may not be able to earn
-                  all of it.
+                  <strong className="font-semibold">{money(pay.clashing.gross)}</strong> of your
+                  planned pay is from shifts that clash.
                 </li>
               )}
               {pay.shifts_without_rate > 0 && (
                 <li className="bg-sky-pale px-4 py-3">
                   {pay.shifts_without_rate}{' '}
-                  {pay.shifts_without_rate === 1 ? 'shift has' : 'shifts have'} no pay rate, so the
-                  total is missing some pay. Add the rate under Jobs.
+                  {pay.shifts_without_rate === 1 ? 'shift has' : 'shifts have'} no pay rate. Add it
+                  under Jobs.
                 </li>
               )}
               {pay.optional.minutes > 0 && (
                 <li className="bg-sky-pale px-4 py-3">
-                  Not included:{' '}
-                  <strong className="font-semibold">{money(pay.optional.gross)}</strong> more if you
-                  also work the optional shifts that fit ({duration(pay.optional.minutes)}
-                  ).
-                </li>
-              )}
-              {pay.optional_that_do_not_fit > 0 && (
-                <li className="bg-sky-pale px-4 py-3">
-                  Not included: {pay.optional_that_do_not_fit} optional{' '}
-                  {pay.optional_that_do_not_fit === 1 ? 'shift that clashes' : 'shifts that clash'}{' '}
-                  with something confirmed.
+                  <strong className="font-semibold">+{money(pay.optional.gross)}</strong> if you
+                  take the optional shifts that fit.
                 </li>
               )}
               {pay.optional_rivals > 0 && (
                 <li className="bg-sky-pale px-4 py-3">
-                  Not included: {pay.optional_rivals} optional shifts that clash only with each
-                  other, so you can take some of them.{' '}
+                  {pay.optional_rivals} optional shifts clash with each other.{' '}
                   <Link to="/optimize" className="text-link">
                     See which
                   </Link>
@@ -184,8 +173,7 @@ export function EarningsPage({ week }: { week: Week }) {
             )}
             <ByRole pay={pay} />
             <p className="mt-6 max-w-2xl leading-relaxed text-soft">
-              This is pay before tax, worked out from your planned hours and rates. Overtime rates
-              are not applied. Hours after midnight count towards the day they fall on.
+              Overtime rates are not included.
             </p>
           </>
         )}
@@ -229,8 +217,7 @@ function AfterTravel({ pay }: { pay: Earnings }) {
             </Link>
           </>
         )}
-        {travel.unknown_trips > 0 &&
-          ` ${travel.unknown_trips} more with no travel time, so not counted.`}
+        {travel.unknown_trips > 0 && ` ${travel.unknown_trips} more not counted: no travel time.`}
       </p>
     </section>
   )

@@ -61,7 +61,7 @@ const HowLong = ({ trip }: { trip: Journey }) => (
         by <RouteSummary legs={trip.legs} />.
       </>
     ) : (
-      ', your estimate.'
+      '.'
     )}
   </>
 )

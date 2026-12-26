@@ -81,18 +81,11 @@ export function YourData() {
         Your data
       </h2>
       <p className="mt-4 leading-relaxed">
-        Your schedule is saved in this browser, on this device, where anyone who uses it can see it.
-        It is sent to ShiftRun’s server only to work out pay and clashes, and is not kept there. The
-        exception is a calendar you chose to have read on the server. Clearing your browser’s data
-        deletes it, and nobody can get it back for you, so download a copy now and then.
-      </p>
-      <p className="mt-3 leading-relaxed">
-        A copy is one file with everything you entered: jobs and pay rates, shifts and classes,
-        places and travel, goals, hours worked, pay stubs, and what your calendars’ events mean. It
-        never contains a sign-in. Anyone who opens the file can read it, so keep it private.
+        Your schedule is only in this browser. Download a copy now and then, and keep the file
+        private.
       </p>
       <p className="mt-3 font-medium">
-        Here now: {here}. {copied ? `Last copy: ${dateLabel(copied)}.` : 'No copy downloaded yet.'}
+        {copied ? `Last copy: ${dateLabel(copied)}.` : 'No copy downloaded yet.'}
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={copy}>
@@ -163,10 +156,7 @@ export function YourData() {
             <p className="mt-2">
               <strong className="font-semibold">Here now:</strong> {here}.
             </p>
-            <p className="mt-3">
-              The copy takes the place of what is here now. The two are not mixed, so nothing is
-              added twice. You can undo it straight afterwards.
-            </p>
+            <p className="mt-3">The copy replaces what is here now.</p>
           </>
         )}
         <form method="dialog" className="mt-6 flex flex-wrap gap-2">
@@ -190,9 +180,7 @@ export function YourData() {
           Delete everything?
         </h2>
         <p className="mt-3">
-          This removes everything ShiftRun keeps in this browser: {here}. Calendars read on
-          ShiftRun’s server are deleted there too. It cannot be undone. Copies you downloaded are
-          not touched.
+          This deletes {here}, and any calendar on ShiftRun’s server. It cannot be undone.
         </p>
         <p className="mt-2">
           <button type="button" className="text-link min-h-11" onClick={copy}>

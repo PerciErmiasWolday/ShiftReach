@@ -185,11 +185,6 @@ function Journey({ scenario, ride }: { scenario: Scenario; ride: Ride }) {
       <p className="font-semibold">Home by</p>
       <p className="mb-5 font-display text-[5rem] font-black leading-none">{clock(ride.home_at)}</p>
       <Track steps={steps} />
-      <p className="mt-5 text-sm text-soft">
-        {scenario.option_count === 1
-          ? 'This is the only ride within your limits.'
-          : `${scenario.option_count} rides are within your limits. This one gets you home first.`}
-      </p>
     </>
   )
 }
@@ -218,8 +213,7 @@ function NoRide({
           `The ${clock(tooClose.departure)} ride leaves less than ${request.boarding_buffer_minutes} min later, too close to count on. `}
         {next
           ? `The next ride leaves at ${clock(next.departure)}, which is outside your limits.`
-          : 'No other ride is scheduled for hours after that.'}{' '}
-        You would need another way home.
+          : 'No other ride is scheduled for hours after that.'}
       </p>
     </div>
   )
@@ -235,11 +229,6 @@ function DelayTable({ data }: { data: RideHome }) {
       <h2 id="table-title" className="subhead">
         If you leave later
       </h2>
-      {extra.length > 0 && (
-        <p className="mt-3">
-          Below the red line, you have missed the last ride that fits your limits.
-        </p>
-      )}
       {/* Focusable so keyboard users can scroll it sideways on a phone. */}
       {/* eslint-disable jsx-a11y/no-noninteractive-tabindex */}
       <div

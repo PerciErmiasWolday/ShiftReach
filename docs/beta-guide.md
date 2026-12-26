@@ -14,7 +14,7 @@ It is an early version. **Please do not rely on it alone** for the last ride hom
 
 ## The first 15 minutes
 
-1. Open **Help** (the question mark), go to **Test notes** and press **Keep test notes**. These are a few numbers on
+1. Open **Help** (the question mark), open **For testers** at the bottom and press **Keep test notes**. These are a few numbers on
    your device, such as how long the first steps took. Nobody sees them unless you send them.
 2. Go to **Overview** and look around the sample week. When you have seen enough, press "Clear it and start mine".
 3. Add your main job and what it pays an hour.
