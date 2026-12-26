@@ -1,9 +1,21 @@
 .DS_Store
+# Settings and secrets
 .env
 .env.*
+!.env.example
+*.pem
+*.key
 # Transit data is downloaded, never committed
 data/*
 !data/.gitkeep
+*.sqlite3*
+*.db
+# Logs, test output and browser profiles
+*.log
+coverage/
+test-results/
+playwright-report/
+.playwright/
 # Python
 .venv/
 __pycache__/
@@ -15,4 +27,5 @@ __pycache__/
 # Node
 node_modules/
 dist/
+.vite/
 *.tsbuildinfo

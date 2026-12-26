@@ -1,5 +1,6 @@
 """What matters once nobody is watching: refreshes, limits, headers and serving the pages."""
 
+import re
 import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -190,3 +191,26 @@ def test_files_and_missing_files(site: TestClient) -> None:
     assert "immutable" in site.get("/assets/a-1.js").headers["cache-control"]
     for path in ("/assets/gone.js", "/api/v1/nothing", "/..%2fsecret.txt", "/%2e%2e/secret.txt"):
         assert site.get(path).status_code == 404, path
+
+
+# ---- settings
+
+
+def test_every_setting_is_in_the_examples_and_no_secret_reaches_the_pages() -> None:
+    root = Path(__file__).parents[2]
+
+    def names(*files: Path) -> set[str]:
+        pattern = r"\b(?:SHIFTREACH_[A-Z_]*[A-Z]|SHIFTRUN_DOMAIN|VITE_[A-Z_]*[A-Z]|REFRESH_HOURS)\b"
+        return {name for f in files for name in re.findall(pattern, f.read_text())}
+
+    pages = names(*(f for f in (root / "frontend/src").rglob("*.ts*") if "test" not in f.parts))
+    # sync/settings.py puts these four together from pieces.
+    server = {
+        f"SHIFTREACH_{p}_CLIENT_{x}" for p in ("GOOGLE", "MICROSOFT") for x in ("ID", "SECRET")
+    }
+    server |= names(*(root / "backend/app").rglob("*.py"), root / "deploy/start-single.sh")
+    server = {n for n in server if not n.endswith("_CLIENT")}
+    everything = names(root / ".env.example")
+    assert pages == names(root / "frontend/.env.example")
+    assert pages | server | {"SHIFTRUN_DOMAIN"} == everything
+    assert not [n for n in pages if re.search("SECRET|KEY|TOKEN|PASSWORD", n)]
